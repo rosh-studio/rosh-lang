@@ -140,6 +140,8 @@ var rosh = (function() {
   }
 
   function create(kind, name) {
+    // Checked first: `get(name) || {}` below would replace 0, false or "".
+    keepKind("create " + name, name, kind === "number" ? 0 : kind === "string" ? "" : kind === "list" ? [] : {});
     // Use set() to navigate dots — "player.ship" → state.player.ship
     if (kind === "object") {
       set(name, get(name) || {});
@@ -243,6 +245,15 @@ var rosh = (function() {
     if (existed) send("destroy", {name: name});
   }
 
+  function forget(target) {
+    var thing = get(target.slice(0, target.lastIndexOf(".")));
+    if (thing == null || typeof thing !== "object" || Array.isArray(thing))
+      throw new Error("Rosh forget " + target + ": there's no object '" + target.slice(0, target.lastIndexOf(".")) + "'.");
+    refuseIfReferredTo(referencesInto(target), "forget " + target);
+    letGoOfReferences(target);
+    unset(target);
+  }
+
   function addToList(name, value, raw) {
     if (Array.isArray(value) || (typeof raw === "string" && raw[0] !== '"' && raw[0] !== "'" && Array.isArray(get(raw))))
       throw new Error("Rosh a list can hold text and numbers, not another list");
@@ -319,7 +330,13 @@ var rosh = (function() {
       return false;
     }
     var b = coerce(right);
-    if (typeof b === "string" && b === right && get(right) != null) b = get(right);
+    if (typeof b === "string" && b === right) {
+      if (get(right) != null) b = get(right);
+      // As in runtime.py: no value on the right is quiet in a handler.
+      else if ((!strict || sendDepth) && [">", "<", ">=", "<="].indexOf(op) !== -1 &&
+               right.split(".").every(function(part) { return /^[A-Za-z_][\\p{L}\\p{N}_-]{0,63}$/u.test(part); }) &&
+               (has(right) || typeof a !== "string")) return false;
+    }
     // Python permits numeric booleans, but refuses ordering mixed text/numbers.
     var numeric = function(v) { return typeof v === "number" || typeof v === "boolean"; };
     var sameType = typeof a === typeof b || (numeric(a) && numeric(b));
@@ -370,6 +387,45 @@ var rosh = (function() {
     return "a thing";
   }
 
+  // Only what a programme wrote: get("toString") finds JavaScript's own.
+  function written(key) { return has(key) ? get(key) : undefined; }
+
+  // Writing n.x must not turn a value held by n into a thing. `bound` holds
+  // values about to be written, so not in state yet.
+  function keepParents(who, target, look, bound) {
+    var parts = target.split(".");
+    if (scenes[parts[0]]) return;
+    for (var end = 1; end < parts.length; end++) {
+      var above = parts.slice(0, end).join(".");
+      var holds = bound && above in bound ? bound[above] : look(above);
+      if (holds != null && (typeof holds !== "object" || Array.isArray(holds)))
+        throw new Error("Rosh " + who + ": " + above + " holds " + kindOf(holds) + ", so it can't have a ." +
+          parts[end] + ". Use a new name, or set " + above + " to nothing first.");
+    }
+  }
+
+  function refuseOtherKind(who, target, held, value) {
+    if (held != null && value != null && kindOf(held) !== kindOf(value))
+      throw new Error("Rosh " + who + ": " + target + " holds " + kindOf(held) + ", so it can't take " +
+        kindOf(value) + ". Use a new name, or set " + target + " to nothing first.");
+  }
+
+  // For `create` and `sprite`, which write a value without a `set`.
+  function keepKind(who, target, value) {
+    keepParents(who, target, written);
+    var parts = target.split(".");
+    if (!(parts.length >= 2 && scenes[parts[0]])) refuseOtherKind(who, target, written(target), value);
+  }
+
+  // All of a call's parameters, before any is bound.
+  function keepParams(who, params, args) {
+    var bound = Object.create(null);
+    params.forEach(function(param) {
+      keepParents(who, param, written, bound);
+      bound[param] = args[param] !== undefined ? args[param] : null;
+    });
+  }
+
   // A `set`'s value. The first value fixes what kind of thing a name holds (#38);
   // `nothing` frees it. A procedure's parameters and list items aren't a `set`: evalValue.
   function evalSetValue(target, raw) {
@@ -381,15 +437,8 @@ var rosh = (function() {
     }
     var value = checked ? checked[1] : evalValue(target, raw), held = get(target), parts = target.split(".");
     // `set n.x to 1` would turn the number n into a thing.
-    if (!scenes[parts[0]]) for (var end = 1; end < parts.length; end++) {
-      var above = parts.slice(0, end).join("."), holds = get(above);
-      if (holds != null && (typeof holds !== "object" || Array.isArray(holds)))
-        throw new Error("Rosh set " + target + ": " + above + " holds " + kindOf(holds) + ", so it can't have a ." +
-          parts[end] + ". Use a new name, or set " + above + " to nothing first.");
-    }
-    if (held != null && value != null && !(parts.length >= 2 && scenes[parts[0]]) && kindOf(held) !== kindOf(value))
-      throw new Error("Rosh set " + target + ": " + target + " holds " + kindOf(held) + ", so it can't take " +
-        kindOf(value) + ". Use a new name, or set " + target + " to nothing first.");
+    keepParents("set " + target, target, get);
+    if (!(parts.length >= 2 && scenes[parts[0]])) refuseOtherKind("set " + target, target, held, value);
     if (checked) {
       references[target] = checked[1];
       return value;
@@ -401,6 +450,29 @@ var rosh = (function() {
     }
     letGoOfReferences(target);
     return value;
+  }
+
+  // `set big box to 1`: the box of big, or the thing called big_box? The room
+  // decides when it can. When it can't (both are there, or neither is) the
+  // guess is the box of big, as it always was, and the output says so; a
+  // strict host (`rosh.strict = true`) refuses to guess (Roger, 2 Dec; as
+  // Runtime._read_spaced_target in core/runtime.py).
+  function spacedTarget(target) {
+    var words = target.split("."), joined = words.join("_"), first = state[words[0]];
+    var owner = !!scenes[words[0]] || (Object.prototype.hasOwnProperty.call(state, words[0]) &&
+      first != null && typeof first === "object" && !Array.isArray(first));
+    var named = Object.prototype.hasOwnProperty.call(state, joined);
+    if (owner && !named) return target;
+    if (named && !owner) return joined;
+    var spoken = words.join(" ");
+    var what = target + " (the " + words.slice(1).join(" ") + " of " + words[0] + ")";
+    if (mod.strict)
+      throw new Error("Rosh set " + spoken + ": this room is strict, and \\"" + spoken + "\\" could mean " +
+        what + " or a thing called " + joined + ", so nothing changed. Write " + target + " or " + joined + ".");
+    mod.appendOutput("Read \\"" + spoken + "\\" as " + what +
+      (named ? "; there is also a thing called " + joined : "") +
+      ". To say which you mean, write " + target + " or " + joined + ".");
+    return target;
   }
 
   function repeatCount(count, written) {
@@ -957,12 +1029,18 @@ var rosh = (function() {
     set: set,
     has: has,
     unset: unset,
+    forget: forget,
     create: create,
     destroy: destroy,
     addToList: addToList,
     removeFromList: removeFromList,
     forEach: forEach,
     evalSetValue: evalSetValue,
+    spacedTarget: spacedTarget,
+    // Host-set: a strict room refuses to guess what a line means.
+    strict: false,
+    keepKind: keepKind,
+    keepParams: keepParams,
     define: define,
     call: call,
     enterTemporary: enterTemporary,

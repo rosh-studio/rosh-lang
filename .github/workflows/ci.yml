@@ -25,6 +25,10 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
+      # Without this marker, `rosh kit` records an install as "unreleased".
+      - name: Mark a version-tag build as a release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: echo "$GITHUB_REF_NAME" > kits/RELEASE
       - run: uv build --no-sources
       - name: Reject private or generated release files
         run: |

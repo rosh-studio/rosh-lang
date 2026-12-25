@@ -10,7 +10,7 @@ import textwrap
 
 import pytest
 
-from rosh_lang.core.parser import parse_string
+from rosh_lang.core.parser import ParseError, parse_string
 from rosh_lang.targets._js_codegen import compile_programme, _escape_js
 from rosh_lang.targets._js_runtime import JS_RUNTIME_CORE
 
@@ -723,11 +723,11 @@ class TestOnStatement:
         rather than shipping broken JS — see rosh-dev/BUGS.md 16-Aug-2026."""
         import pytest
 
-        prog = parse_string(
-            "event tick\non tick when collision ball player1 set score to score + 1"
-        )
-        with pytest.raises(ValueError, match="not a valid comparison operator"):
-            compile_programme(prog)
+        # Since 1 Dec the parser refuses it first.
+        with pytest.raises(ParseError, match="not a valid comparison operator.*block form"):
+            compile_programme(parse_string(
+                "event tick\non tick when collision ball player1 set score to score + 1"
+            ))
 
     def test_event_declaration_is_noop(self):
         """event declarations produce no JS output."""
@@ -1149,19 +1149,22 @@ class TestSafeFnNameCodeInjection:
             'end'
         )
 
-    def test_safe_fn_name_only_contains_identifier_characters(self):
-        from rosh_lang.targets._js_codegen import _safe_fn_name
-        import re
+    def _parsed(self):
+        # The parser refuses this name since 1 Dec (Decided 5); put it in the
+        # parsed programme so the code generator's own guard is still tested.
+        with pytest.raises(ParseError):
+            parse_string(self._program())
+        programme = parse_string(self._program().replace(self.MALICIOUS_NAME, "placeholder"))
+        programme.statements[0].name = self.MALICIOUS_NAME
+        return programme
 
-        safe = _safe_fn_name(self.MALICIOUS_NAME)
-        assert re.fullmatch(r"[A-Za-z0-9_]+", safe), safe
 
     def test_malicious_define_name_does_not_execute_as_js(self):
         node = shutil.which("node")
         if node is None:
             pytest.skip("node is required for generated JS execution tests")
 
-        compiled = compile_programme(parse_string(self._program()))
+        compiled = compile_programme(self._parsed())
         script = "\n".join([
             JS_RUNTIME_CORE,
             compiled.init_code,
@@ -1196,12 +1199,19 @@ class TestRepeatAsCodeInjection:
     def _program(self) -> str:
         return f'repeat 3 as {self.MALICIOUS_VAR}\n  print "hi"\nend'
 
+    def _parsed(self):
+        with pytest.raises(ParseError):
+            parse_string(self._program())
+        programme = parse_string(self._program().replace(self.MALICIOUS_VAR, "placeholder"))
+        programme.statements[0].var = self.MALICIOUS_VAR
+        return programme
+
     def test_malicious_repeat_var_does_not_execute_as_js(self):
         node = shutil.which("node")
         if node is None:
             pytest.skip("node is required for generated JS execution tests")
 
-        compiled = compile_programme(parse_string(self._program()))
+        compiled = compile_programme(self._parsed())
         script = "\n".join([
             JS_RUNTIME_CORE,
             compiled.init_code,

@@ -1,0 +1,1704 @@
+{
+ "format": "rosh.save.cases/1",
+ "spec": "rosh.save/1",
+ "about": "Shared cases for save.json: load(spec, adopted, save) must give exactly `expect`: {set: [[thing, property, value], ...]} or {refused: [problem, ...]}. `adopted` names one of `adopted` below. Numbers compare as JSON numbers (3 equals 3.0). Written before the code, 12 Dec 2026 (P-067). A bad adopted list is refused as [\"bad_adopted\"] whatever the save holds. `makes`: make(spec, adopted, shipped, current, record) gives a save whose `things` are exactly `expect.things` (only declared properties that differ from the shipped record, values that load would accept) and `left_out`: what changed but can't be saved, sorted: `not_adopted <thing>` (a thing the game didn't adopt, e.g. one made in the room), `removed <thing>` or `removed <thing>.<property>` (a save can't take things away yet), `not_allowed`, `wrong_type`, `out_of_bounds` as in loading. Numbers compare as numbers (2 equals 2.0). A made save always loads. The made save's game_version is always the adopted list's version. A record that isn't a list is left out as `not_a_save record`.",
+ "adopted": {
+  "isle": {
+   "format": "rosh.adopted/1",
+   "game": "rosh-isle",
+   "version": 3,
+   "things": {
+    "hut": [
+     "x",
+     "z",
+     "size",
+     "color",
+     "visible",
+     "label"
+    ],
+    "beacon": [
+     "size",
+     "lit"
+    ],
+    "tree": [
+     "size",
+     "turn"
+    ]
+   },
+   "properties": {
+    "lit": {
+     "type": "yesno"
+    }
+   }
+  },
+  "redefines": {
+   "format": "rosh.adopted/1",
+   "game": "rosh-isle",
+   "version": 3,
+   "things": {
+    "hut": [
+     "x",
+     "z",
+     "size",
+     "color",
+     "visible",
+     "label"
+    ],
+    "beacon": [
+     "size",
+     "lit"
+    ],
+    "tree": [
+     "size",
+     "turn"
+    ]
+   },
+   "properties": {
+    "size": {
+     "type": "number",
+     "min": 0,
+     "max": 5
+    }
+   }
+  },
+  "undefined": {
+   "format": "rosh.adopted/1",
+   "game": "rosh-isle",
+   "version": 3,
+   "things": {
+    "hut": [
+     "size",
+     "glow"
+    ]
+   },
+   "properties": {
+    "lit": {
+     "type": "yesno"
+    }
+   }
+  },
+  "rule-no-min": {
+   "format": "rosh.adopted/1",
+   "game": "rosh-isle",
+   "version": 3,
+   "things": {
+    "hut": [
+     "size",
+     "p"
+    ]
+   },
+   "properties": {
+    "p": {
+     "type": "number",
+     "max": 5
+    }
+   }
+  },
+  "rule-min-above-max": {
+   "format": "rosh.adopted/1",
+   "game": "rosh-isle",
+   "version": 3,
+   "things": {
+    "hut": [
+     "size",
+     "p"
+    ]
+   },
+   "properties": {
+    "p": {
+     "type": "number",
+     "min": 5,
+     "max": 1
+    }
+   }
+  },
+  "rule-own-pattern": {
+   "format": "rosh.adopted/1",
+   "game": "rosh-isle",
+   "version": 3,
+   "things": {
+    "hut": [
+     "size",
+     "p"
+    ]
+   },
+   "properties": {
+    "p": {
+     "type": "text",
+     "max_length": 5,
+     "pattern": [
+      "["
+     ]
+    }
+   }
+  },
+  "rule-empty-pattern": {
+   "format": "rosh.adopted/1",
+   "game": "rosh-isle",
+   "version": 3,
+   "things": {
+    "hut": [
+     "size",
+     "p"
+    ]
+   },
+   "properties": {
+    "p": {
+     "type": "text",
+     "max_length": 5,
+     "pattern": []
+    }
+   }
+  },
+  "rule-text-no-length": {
+   "format": "rosh.adopted/1",
+   "game": "rosh-isle",
+   "version": 3,
+   "things": {
+    "hut": [
+     "size",
+     "p"
+    ]
+   },
+   "properties": {
+    "p": {
+     "type": "text"
+    }
+   }
+  },
+  "rule-extra-key": {
+   "format": "rosh.adopted/1",
+   "game": "rosh-isle",
+   "version": 3,
+   "things": {
+    "hut": [
+     "size",
+     "p"
+    ]
+   },
+   "properties": {
+    "p": {
+     "type": "yesno",
+     "default": "no"
+    }
+   }
+  },
+  "own-number": {
+   "format": "rosh.adopted/1",
+   "game": "rosh-isle",
+   "version": 3,
+   "things": {
+    "hut": [
+     "size",
+     "p"
+    ]
+   },
+   "properties": {
+    "p": {
+     "type": "number",
+     "min": -1,
+     "max": 1
+    }
+   }
+  },
+  "own-text": {
+   "format": "rosh.adopted/1",
+   "game": "rosh-isle",
+   "version": 3,
+   "things": {
+    "hut": [
+     "size",
+     "p"
+    ]
+   },
+   "properties": {
+    "p": {
+     "type": "text",
+     "max_length": 3
+    }
+   }
+  },
+  "version-too-big": {
+   "format": "rosh.adopted/1",
+   "game": "rosh-isle",
+   "version": 1000001,
+   "things": {
+    "hut": [
+     "x",
+     "z",
+     "size",
+     "color",
+     "visible",
+     "label"
+    ],
+    "beacon": [
+     "size",
+     "lit"
+    ],
+    "tree": [
+     "size",
+     "turn"
+    ]
+   },
+   "properties": {
+    "lit": {
+     "type": "yesno"
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "one-size",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 3
+     }
+    }
+   },
+   "expect": {
+    "set": [
+     [
+      "hut",
+      "size",
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "id": "bigger-hut-red",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 1.5,
+      "color": "red"
+     }
+    }
+   },
+   "expect": {
+    "set": [
+     [
+      "hut",
+      "color",
+      "red"
+     ],
+     [
+      "hut",
+      "size",
+      1.5
+     ]
+    ]
+   }
+  },
+  {
+   "id": "sorted-by-thing",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "tree": {
+      "turn": 90
+     },
+     "beacon": {
+      "lit": "yes"
+     },
+     "hut": {
+      "visible": "no"
+     }
+    }
+   },
+   "expect": {
+    "set": [
+     [
+      "beacon",
+      "lit",
+      "yes"
+     ],
+     [
+      "hut",
+      "visible",
+      "no"
+     ],
+     [
+      "tree",
+      "turn",
+      90
+     ]
+    ]
+   }
+  },
+  {
+   "id": "empty-save",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {}
+   },
+   "expect": {
+    "set": []
+   }
+  },
+  {
+   "id": "hex-colour",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "color": "#ff8800"
+     }
+    }
+   },
+   "expect": {
+    "set": [
+     [
+      "hut",
+      "color",
+      "#ff8800"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "two-word-colour",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "color": "light blue"
+     }
+    }
+   },
+   "expect": {
+    "set": [
+     [
+      "hut",
+      "color",
+      "light blue"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "bounds-inclusive",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 0.01,
+      "x": -100000,
+      "z": 100000
+     }
+    }
+   },
+   "expect": {
+    "set": [
+     [
+      "hut",
+      "size",
+      0.01
+     ],
+     [
+      "hut",
+      "x",
+      -100000
+     ],
+     [
+      "hut",
+      "z",
+      100000
+     ]
+    ]
+   }
+  },
+  {
+   "id": "label",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "label": "Roger's hut"
+     }
+    }
+   },
+   "expect": {
+    "set": [
+     [
+      "hut",
+      "label",
+      "Roger's hut"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "older-save-loads",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 1,
+    "things": {
+     "hut": {
+      "size": 2
+     }
+    }
+   },
+   "expect": {
+    "set": [
+     [
+      "hut",
+      "size",
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "record-not-read",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 2
+     }
+    },
+    "record": [
+     {
+      "by": "roger",
+      "at": "2026-12-12T16:00:00Z",
+      "said": "make the hut bigger",
+      "did": "set hut.size to 2"
+     },
+     "anything"
+    ]
+   },
+   "expect": {
+    "set": [
+     [
+      "hut",
+      "size",
+      2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "empty-label",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "label": ""
+     }
+    }
+   },
+   "expect": {
+    "set": [
+     [
+      "hut",
+      "label",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "id": "not-adopted",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "castle": {
+      "size": 2
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "not_adopted castle"
+    ]
+   }
+  },
+  {
+   "id": "all-or-nothing",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 2
+     },
+     "castle": {
+      "size": 2
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "not_adopted castle"
+    ]
+   }
+  },
+  {
+   "id": "not-allowed",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "beacon": {
+      "color": "red"
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "not_allowed beacon.color"
+    ]
+   }
+  },
+  {
+   "id": "game-prop-not-on-hut",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "lit": "yes"
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "not_allowed hut.lit"
+    ]
+   }
+  },
+  {
+   "id": "size-too-small",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 0
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "out_of_bounds hut.size"
+    ]
+   }
+  },
+  {
+   "id": "size-negative",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": -1
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "out_of_bounds hut.size"
+    ]
+   }
+  },
+  {
+   "id": "size-too-big",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 1000.5
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "out_of_bounds hut.size"
+    ]
+   }
+  },
+  {
+   "id": "size-as-text",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": "3"
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "wrong_type hut.size"
+    ]
+   }
+  },
+  {
+   "id": "size-true",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": true
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "wrong_type hut.size"
+    ]
+   }
+  },
+  {
+   "id": "size-null",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": null
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "wrong_type hut.size"
+    ]
+   }
+  },
+  {
+   "id": "visible-bool",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "visible": false
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "wrong_type hut.visible"
+    ]
+   }
+  },
+  {
+   "id": "visible-word",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "visible": "maybe"
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "wrong_type hut.visible"
+    ]
+   }
+  },
+  {
+   "id": "lit-YES",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "beacon": {
+      "lit": "YES"
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "wrong_type beacon.lit"
+    ]
+   }
+  },
+  {
+   "id": "colour-script",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "color": "red; drop"
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "out_of_bounds hut.color"
+    ]
+   }
+  },
+  {
+   "id": "colour-capitals",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "color": "Red"
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "out_of_bounds hut.color"
+    ]
+   }
+  },
+  {
+   "id": "colour-short-hex",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "color": "#fff"
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "out_of_bounds hut.color"
+    ]
+   }
+  },
+  {
+   "id": "colour-number",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "color": 5
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "wrong_type hut.color"
+    ]
+   }
+  },
+  {
+   "id": "label-too-long",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "label": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "out_of_bounds hut.label"
+    ]
+   }
+  },
+  {
+   "id": "many-problems-sorted",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "tree": {
+      "size": 0,
+      "turn": "left"
+     },
+     "hut": {
+      "lit": "no",
+      "size": 2
+     },
+     "ghost": {}
+    }
+   },
+   "expect": {
+    "refused": [
+     "not_adopted ghost",
+     "not_allowed hut.lit",
+     "out_of_bounds tree.size",
+     "wrong_type tree.turn"
+    ]
+   }
+  },
+  {
+   "id": "thing-not-object",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": 3
+    }
+   },
+   "expect": {
+    "refused": [
+     "not_a_save hut"
+    ]
+   }
+  },
+  {
+   "id": "wrong-game",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "other",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 2
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "wrong_game"
+    ]
+   }
+  },
+  {
+   "id": "newer-game",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 4,
+    "things": {
+     "hut": {
+      "size": 2
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "newer_game"
+    ]
+   }
+  },
+  {
+   "id": "wrong-format",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/2",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {}
+   },
+   "expect": {
+    "refused": [
+     "not_a_save"
+    ]
+   }
+  },
+  {
+   "id": "no-format",
+   "adopted": "isle",
+   "save": {
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {}
+   },
+   "expect": {
+    "refused": [
+     "not_a_save"
+    ]
+   }
+  },
+  {
+   "id": "version-text",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": "3",
+    "things": {}
+   },
+   "expect": {
+    "refused": [
+     "not_a_save"
+    ]
+   }
+  },
+  {
+   "id": "version-fraction",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 2.5,
+    "things": {}
+   },
+   "expect": {
+    "refused": [
+     "not_a_save"
+    ]
+   }
+  },
+  {
+   "id": "things-list",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": []
+   },
+   "expect": {
+    "refused": [
+     "not_a_save"
+    ]
+   }
+  },
+  {
+   "id": "record-object",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {},
+    "record": {}
+   },
+   "expect": {
+    "refused": [
+     "not_a_save"
+    ]
+   }
+  },
+  {
+   "id": "save-is-list",
+   "adopted": "isle",
+   "save": [],
+   "expect": {
+    "refused": [
+     "not_a_save"
+    ]
+   }
+  },
+  {
+   "id": "save-is-text",
+   "adopted": "isle",
+   "save": "set hut.size to 2",
+   "expect": {
+    "refused": [
+     "not_a_save"
+    ]
+   }
+  },
+  {
+   "id": "adopted-redefines-core",
+   "adopted": "redefines",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 2
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "bad_adopted"
+    ]
+   }
+  },
+  {
+   "id": "adopted-undefined-prop",
+   "adopted": "undefined",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 2
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "bad_adopted"
+    ]
+   }
+  },
+  {
+   "id": "rule-no-min",
+   "adopted": "rule-no-min",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 2
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "bad_adopted"
+    ]
+   }
+  },
+  {
+   "id": "rule-min-above-max",
+   "adopted": "rule-min-above-max",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 2
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "bad_adopted"
+    ]
+   }
+  },
+  {
+   "id": "rule-own-pattern",
+   "adopted": "rule-own-pattern",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 2
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "bad_adopted"
+    ]
+   }
+  },
+  {
+   "id": "rule-empty-pattern",
+   "adopted": "rule-empty-pattern",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 2
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "bad_adopted"
+    ]
+   }
+  },
+  {
+   "id": "rule-text-no-length",
+   "adopted": "rule-text-no-length",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 2
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "bad_adopted"
+    ]
+   }
+  },
+  {
+   "id": "rule-extra-key",
+   "adopted": "rule-extra-key",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 2
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "bad_adopted"
+    ]
+   }
+  },
+  {
+   "id": "version-too-big",
+   "adopted": "version-too-big",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "size": 2
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "bad_adopted"
+    ]
+   }
+  },
+  {
+   "id": "own-number-ok",
+   "adopted": "own-number",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "p": -1
+     }
+    }
+   },
+   "expect": {
+    "set": [
+     [
+      "hut",
+      "p",
+      -1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "own-number-out",
+   "adopted": "own-number",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "p": 1.5
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "out_of_bounds hut.p"
+    ]
+   }
+  },
+  {
+   "id": "own-text-ok",
+   "adopted": "own-text",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "p": "abc"
+     }
+    }
+   },
+   "expect": {
+    "set": [
+     [
+      "hut",
+      "p",
+      "abc"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "own-text-long",
+   "adopted": "own-text",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "p": "abcd"
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "out_of_bounds hut.p"
+    ]
+   }
+  },
+  {
+   "id": "version-above-max",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 1000001,
+    "things": {}
+   },
+   "expect": {
+    "refused": [
+     "not_a_save"
+    ]
+   }
+  },
+  {
+   "id": "version-negative",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": -1,
+    "things": {}
+   },
+   "expect": {
+    "refused": [
+     "not_a_save"
+    ]
+   }
+  },
+  {
+   "id": "proto-thing",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "__proto__": {
+      "size": 2
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "not_adopted __proto__"
+    ]
+   }
+  },
+  {
+   "id": "proto-prop",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "__proto__": 2
+     }
+    }
+   },
+   "expect": {
+    "refused": [
+     "not_allowed hut.__proto__"
+    ]
+   }
+  },
+  {
+   "id": "negative-zero",
+   "adopted": "isle",
+   "save": {
+    "format": "rosh.save/1",
+    "game": "rosh-isle",
+    "game_version": 3,
+    "things": {
+     "hut": {
+      "x": -0.0
+     }
+    }
+   },
+   "expect": {
+    "set": [
+     [
+      "hut",
+      "x",
+      0
+     ]
+    ]
+   }
+  }
+ ],
+ "makes": [
+  {
+   "id": "nothing-changed",
+   "adopted": "isle",
+   "shipped": {
+    "hut": {
+     "x": 2,
+     "z": 3
+    }
+   },
+   "current": {
+    "hut": {
+     "x": 2,
+     "z": 3
+    }
+   },
+   "expect": {
+    "things": {},
+    "left_out": []
+   }
+  },
+  {
+   "id": "hut-bigger",
+   "adopted": "isle",
+   "shipped": {
+    "hut": {
+     "x": 2,
+     "z": 3
+    }
+   },
+   "current": {
+    "hut": {
+     "x": 2,
+     "z": 3,
+     "size": 1.5
+    }
+   },
+   "expect": {
+    "things": {
+     "hut": {
+      "size": 1.5
+     }
+    },
+    "left_out": []
+   }
+  },
+  {
+   "id": "same-number-other-form",
+   "adopted": "isle",
+   "shipped": {
+    "hut": {
+     "x": 2,
+     "z": 3
+    }
+   },
+   "current": {
+    "hut": {
+     "x": 2.0,
+     "z": 3
+    }
+   },
+   "expect": {
+    "things": {},
+    "left_out": []
+   }
+  },
+  {
+   "id": "game-prop",
+   "adopted": "isle",
+   "shipped": {
+    "beacon": {
+     "lit": "no"
+    }
+   },
+   "current": {
+    "beacon": {
+     "lit": "yes",
+     "size": 2
+    }
+   },
+   "expect": {
+    "things": {
+     "beacon": {
+      "lit": "yes",
+      "size": 2
+     }
+    },
+    "left_out": []
+   }
+  },
+  {
+   "id": "undeclared-left-out",
+   "adopted": "isle",
+   "shipped": {
+    "hut": {
+     "x": 2
+    }
+   },
+   "current": {
+    "hut": {
+     "x": 2,
+     "width": 4,
+     "color": "red"
+    }
+   },
+   "expect": {
+    "things": {
+     "hut": {
+      "color": "red"
+     }
+    },
+    "left_out": [
+     "not_allowed hut.width"
+    ]
+   }
+  },
+  {
+   "id": "new-thing-left-out",
+   "adopted": "isle",
+   "shipped": {
+    "hut": {
+     "x": 2
+    }
+   },
+   "current": {
+    "hut": {
+     "x": 2
+    },
+    "tree-1": {
+     "x": 5,
+     "size": 1
+    }
+   },
+   "expect": {
+    "things": {},
+    "left_out": [
+     "not_adopted tree-1"
+    ]
+   }
+  },
+  {
+   "id": "removed-left-out",
+   "adopted": "isle",
+   "shipped": {
+    "hut": {
+     "x": 2,
+     "label": "Hut"
+    }
+   },
+   "current": {
+    "hut": {
+     "x": 2
+    }
+   },
+   "expect": {
+    "things": {},
+    "left_out": [
+     "removed hut.label"
+    ]
+   }
+  },
+  {
+   "id": "thing-gone-left-out",
+   "adopted": "isle",
+   "shipped": {
+    "hut": {
+     "x": 2
+    },
+    "beacon": {
+     "lit": "no"
+    }
+   },
+   "current": {
+    "hut": {
+     "x": 2
+    }
+   },
+   "expect": {
+    "things": {},
+    "left_out": [
+     "removed beacon"
+    ]
+   }
+  },
+  {
+   "id": "bad-value-left-out",
+   "adopted": "isle",
+   "shipped": {
+    "hut": {
+     "x": 2
+    }
+   },
+   "current": {
+    "hut": {
+     "x": 2,
+     "size": 0,
+     "color": "Red"
+    }
+   },
+   "expect": {
+    "things": {},
+    "left_out": [
+     "out_of_bounds hut.color",
+     "out_of_bounds hut.size"
+    ]
+   }
+  },
+  {
+   "id": "all-left-out-sorted",
+   "adopted": "isle",
+   "shipped": {
+    "hut": {
+     "x": 2
+    }
+   },
+   "current": {
+    "hut": {
+     "x": 2,
+     "z": 1,
+     "lit": "yes"
+    },
+    "ghost": {
+     "size": 2
+    }
+   },
+   "expect": {
+    "things": {
+     "hut": {
+      "z": 1
+     }
+    },
+    "left_out": [
+     "not_adopted ghost",
+     "not_allowed hut.lit"
+    ]
+   }
+  },
+  {
+   "id": "record-not-a-list",
+   "adopted": "isle",
+   "shipped": {
+    "hut": {
+     "x": 2
+    }
+   },
+   "current": {
+    "hut": {
+     "x": 2,
+     "size": 2
+    }
+   },
+   "record": {
+    "by": "x"
+   },
+   "expect": {
+    "things": {
+     "hut": {
+      "size": 2
+     }
+    },
+    "left_out": [
+     "not_a_save record"
+    ]
+   }
+  },
+  {
+   "id": "proto-thing-made",
+   "adopted": "isle",
+   "shipped": {},
+   "current": {
+    "__proto__": {
+     "x": 5
+    }
+   },
+   "expect": {
+    "things": {},
+    "left_out": [
+     "not_adopted __proto__"
+    ]
+   }
+  }
+ ]
+}

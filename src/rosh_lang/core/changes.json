@@ -1,0 +1,17 @@
+{
+  "format": "rosh.changes/1",
+  "about": "Several changes to one thing in one sentence: 'make the dragon big and red' is the thing 'dragon' with the changes 'big' and 'red'. Data only: each implementation reads a sentence over these tables, and changes.cases.json checks they agree. Reading: lower-case; drop trailing characters in end_marks; make each comma a joiner; split on whitespace. A sentence is a word in `verbs`, an optional `articles` word, the thing's words, then two or more items separated by words in `joiners`. The thing is the SHORTEST run of words after which the rest reads as items, the first of them a change. A change is: a colour (the caller says which words are colours), alone or after a word in `shades`; or a word in `sizes`, alone or after a phrase in `intensifiers`. A size in `intensified` after a phrase in `very` is read as the word it maps to. An item that is not a change is kept in left_out, if it is at most `left_out_words` words and holds no word in `never_in_an_item`; otherwise the sentence is not read. The thing must not be in `not_things`, and, unless it is one of `things_alone` by itself, must not hold a joiner or a `never_in_an_item` word. The result is {thing, changes, left_out}, with at least one change and at least two items in all, or nothing. Which thing in the room the words mean is the caller's to decide, and a thing the room doesn't have is refused as not found, never made (Roger, 9 Dec 2026).",
+  "end_marks": ".!?",
+  "verbs": ["make", "turn", "paint", "colour", "color"],
+  "articles": ["the", "a", "an", "my", "this", "that"],
+  "joiners": ["and", ",", "but"],
+  "shades": ["dark", "light", "bright", "pale", "deep"],
+  "sizes": ["big", "bigger", "large", "larger", "huge", "giant", "massive", "enormous", "small", "smaller", "little", "tiny", "tall", "taller", "shorter", "wider", "longer"],
+  "intensifiers": ["very", "really", "super", "so", "much", "a lot", "way", "far", "slightly", "a bit", "a little", "a little bit", "a tiny bit"],
+  "very": ["very", "really", "super", "so"],
+  "intensified": {"big": "huge", "large": "huge", "small": "tiny", "little": "tiny"},
+  "left_out_words": 2,
+  "never_in_an_item": ["a", "an", "the", "it", "them", "add", "make", "create", "build", "put", "place", "move", "give", "turn", "paint", "spin", "say", "on", "in", "to", "of", "with", "by", "next"],
+  "things_alone": ["it"],
+  "not_things": ["room", "sky", "ground", "floor", "everything", "all", "them", "they"]
+}

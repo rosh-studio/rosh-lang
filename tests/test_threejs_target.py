@@ -51,7 +51,7 @@ class TestThreejsPageStructure:
 
     def test_has_footer_branding(self):
         html = render_threejs(parse_string('print "hello"'))
-        assert "Rosh Studio" in html
+        assert "Roger Dubar" in html
         assert "rosh.cloud" in html
 
     def test_dark_theme(self):

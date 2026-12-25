@@ -386,3 +386,14 @@ def test_motion_and_get_rid_of(said, rosh):
 
 def test_make_the_tree_red_is_still_a_colour():
     assert normalise("make the tree red") == "set tree.color to red"
+
+
+def test_make_the_thing_disappear_hides_it_and_never_invents_an_object():
+    # Room tour, 20 Nov: "make the pond disappear" created an object called disappear.
+    from rosh_lang.core.normalise import normalise
+    assert normalise("make the pond disappear") == "set pond.opacity to 0"
+    assert normalise("make the pond vanish") == "set pond.opacity to 0"
+    assert normalise("make the pond reappear") == "set pond.opacity to 1"
+    # A word nothing knows: left as it was (not understood), not "create ...".
+    assert not normalise("make the pond wibble").startswith("create")
+    assert normalise("make a red ball") == "create a red ball"

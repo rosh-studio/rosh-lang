@@ -225,10 +225,19 @@ class TestThreejsAssetDefaultsScriptTagBreakout:
         from rosh_lang.core.parser import parse_string
         from rosh_lang.targets.threejs import render_threejs
 
-        # No registry match for this name (deliberately nonsensical), so
+        import pytest
+        from rosh_lang.core.parser import ParseError
+
+        hostile = 'x</script><img src=x onerror=alert(1)>'
+        # Since 8 Nov the language refuses such a name outright...
+        with pytest.raises(ParseError):
+            parse_string('create object ' + hostile)
+        # ...and the escaping still holds if one reaches the compiler another
+        # way. No registry match for this name (deliberately nonsensical), so
         # this reaches _threejs_asset_defaults's no-match / vulnerable branch.
-        code = 'create object x</script><img src=x onerror=alert(1)>'
-        html = render_threejs(parse_string(code))
+        programme = parse_string('create object x')
+        programme.statements[0].name = hostile
+        html = render_threejs(programme)
         imgs = _parsed_img_elements(html)
         assert not imgs, f"attacker-controlled <img> element parsed as real HTML: {imgs}"
 

@@ -26,6 +26,9 @@ BASE_COLORS: frozenset[str] = frozenset({
     "white", "black", "orange", "purple", "pink", "gray", "grey",
     "gold", "silver", "brown", "lime", "navy", "teal", "coral",
     "crimson", "violet", "indigo", "maroon", "olive", "aqua", "rainbow",
+    # The rest of the browser's table (rosh-portal/static/js/rosh-colors.js), which
+    # every view draws: kept as themselves, not read as "blue" or "green" (16 Nov).
+    "sapphire", "lavender", "turquoise", "mustard", "emerald", "amber", "fuchsia",
 })
 
 # Words that shade a colour rather than name one. "Dark blue" is what people
@@ -97,6 +100,8 @@ _DEFINITE: frozenset[str] = frozenset({"the", "this", "that", "my", "our"})
 
 _OPACITY_WORDS: dict[str, str] = {
     "invisible": "0", "hidden": "0",
+    # "make the pond disappear" created an object called disappear (room tour, 20 Nov).
+    "disappear": "0", "vanish": "0", "reappear": "1", "appear": "1",
     "transparent": "0.3",
     "visible": "1", "opaque": "1",
 }
@@ -110,6 +115,11 @@ _MOTION_WORDS: dict[str, tuple[str, str]] = {
 }
 _MOTION_SPEEDS = {"slowly": "0.2", "slow": "0.2", "gently": "0.2",
                   "fast": "1.5", "quickly": "1.5", "quick": "1.5", "faster": "1.5", "wildly": "1.5"}
+
+
+# An arithmetic operator in a value: "old + 1", "n*2", "n-1". A hyphen only
+# counts spaced or before a digit, so "dark-grey stone" stays a description.
+_OPERATOR_RE = re.compile(r"\s[-+*/%]\s|[\w)\]}]\s*[+*/%]\s*[\w({\[]|\w-\d")
 
 
 def fuzzy_color(text: str) -> Optional[str]:
@@ -217,6 +227,13 @@ POLITENESS_LEADING: tuple[str, ...] = (
     r"i'd like to",
     r"i would like to",
     r"go ahead and",
+    # "sorry, make the tree smaller please" (librarian playtest, 11 Nov).
+    # Must match rosh-natural.js.
+    r"sorry",
+    r"excuse me",
+    r"oh dear",
+    r"ok",
+    r"okay",
 )
 
 POLITENESS_TRAILING: tuple[str, ...] = (
@@ -255,28 +272,71 @@ _NAME_POSITION: frozenset[str] = frozenset({
     "a", "an", "the",
 })
 
+# No `^`: `match(text, pos)` anchors itself, and `^` would pin it to index 0.
 _LEADING_RE = re.compile(
-    r"^\s*(?:" + "|".join(POLITENESS_LEADING) + r")\s*[,:]?\s+",
+    r"\s*(?:" + "|".join(POLITENESS_LEADING) + r")\s*[,:]?\s+",
     re.IGNORECASE,
 )
 # A courtesy is a whole word: "qwerty" ends in "ty" and is not a thank-you
 # (playtest, 31 Oct). Hence a separator before it, not optional space.
+# `(?<!\s)`: a match never starts inside a run of spaces (it could always start
+# at the run's first space instead), so `search` is linear. Without it a long
+# run of spaces cost quadratic time and held the server for minutes (F4, 23 Nov).
 _TRAILING_RE = re.compile(
-    r"(?:\s*[,;]\s*|\s+)(?:" + "|".join(POLITENESS_TRAILING) + r")\s*[.!?]*\s*$",
+    r"(?<!\s)(?:\s*[,;]\s*|\s+)(?:" + "|".join(POLITENESS_TRAILING) + r")\s*[.!?]*\s*$",
     re.IGNORECASE,
 )
 
 
-def _quote_depth_before(text: str, index: int) -> bool:
-    """True when `index` sits inside a quoted string."""
+def _quote_states(text: str) -> bytearray:
+    """`states[i]` is 1 when index `i` sits inside a quoted string."""
+    states = bytearray(len(text) + 1)
     in_quote = ""
-    for i, ch in enumerate(text[:index]):
+    for i, ch in enumerate(text):
         if in_quote:
             if ch == in_quote:
                 in_quote = ""
         elif ch in ('"', "'"):
             in_quote = ch
-    return bool(in_quote)
+        states[i + 1] = bool(in_quote)
+    return states
+
+
+# The longest courtesy as typed, and the longest word that announces a name.
+_LONGEST_COURTESY = max(map(len, POLITENESS_TRAILING))
+_LONGEST_NAME_WORD = max(map(len, _NAME_POSITION))
+_SPACE_RE = re.compile(r"\s")
+
+
+def _back_over_space(text: str, end: int, begin: int) -> int:
+    """Where the run of spaces ending at `end` starts."""
+    while end > begin and text[end - 1].isspace():
+        end -= 1
+    return end
+
+
+def _back_over_marks(text: str, end: int, begin: int, marks: str) -> int:
+    """Where the run of `marks` ending at `end` starts."""
+    while end > begin and text[end - 1] in marks:
+        end -= 1
+    return end
+
+
+def _trailing_search_start(text: str, begin: int, end: int) -> int:
+    """The earliest index a courtesy at the end of text[begin:end] can start.
+
+    Searching the whole line again for each word removed made a line of
+    repeated courtesies take quadratic time (30 Nov). A match ends with its
+    word, then only spaces and `.!?`; before the word, spaces and one `,;`.
+    """
+    word_end = _back_over_space(text, end, begin)
+    word_end = _back_over_marks(text, word_end, begin, ".!?")
+    word_end = _back_over_space(text, word_end, begin)
+    pos = max(begin, word_end - _LONGEST_COURTESY)
+    pos = _back_over_space(text, pos, begin)
+    if pos > begin and text[pos - 1] in ",;":
+        pos = _back_over_space(text, pos - 1, begin)
+    return pos
 
 
 def strip_politeness(text: str) -> tuple[str, list[str]]:
@@ -303,31 +363,54 @@ def strip_politeness(text: str) -> tuple[str, list[str]]:
     leading: list[str] = []
     trailing: list[str] = []
 
+    # What is left is working[begin:end]. The line is not copied or reread for
+    # each word that comes off, so the time grows in step with its length.
+    begin, end = 0, len(working)
+
     # Leading, repeatedly: "could you please make a box" loses both.
     while True:
-        match = _LEADING_RE.match(working)
-        if not match:
-            break
-        remainder = working[match.end():].strip()
-        if not remainder:
+        match = _LEADING_RE.match(working, begin)
+        if not match or match.end() >= end:
             break
         leading.append(match.group(0).strip().rstrip(",:").strip())
-        working = remainder
+        begin = match.end()
+    working = working[begin:]
+    begin, end = 0, len(working)
+
+    states = _quote_states(working)
+    first_space = _SPACE_RE.search(working)
 
     # Trailing, repeatedly: "make it red please, thanks" loses both.
     while True:
-        match = _TRAILING_RE.search(working)
+        match = _TRAILING_RE.search(working, _trailing_search_start(working, begin, end), end)
         if not match:
             break
-        if _quote_depth_before(working, match.start()):
+        if states[match.start()]:
             break
-        remainder = working[:match.start()].strip()
+        cut = _back_over_space(working, match.start(), begin)
         # A name is not a courtesy, and a one-word command is not worth
-        # emptying out.
-        if len(remainder.split()) < 2 or remainder.split()[-1].lower() in _NAME_POSITION:
+        # emptying out. (A space before `cut` means two words or more.)
+        if not first_space or first_space.start() >= cut:
+            break
+        last = working[max(begin, cut - _LONGEST_NAME_WORD - 1):cut].split()[-1]
+        if last.lower() in _NAME_POSITION:
             break
         trailing.append(match.group(0).strip(" ,;.!?").strip())
-        working = remainder
+        end = cut
+    working = working[:end]
+
+    # "can you make a dragon?" is a polite question: once "can you" is off, its
+    # question mark goes with it. Left on, it became part of the name, and the
+    # room made a thing called "dragon?" (deploy gate, 8 Nov).
+    # Walked backwards: a regex search for this was quadratic on a long run of
+    # spaces or question marks in the middle of a line.
+    if leading:
+        marks_end = _back_over_space(working, len(working), 0)
+        marks_start = _back_over_marks(working, marks_end, 0, "?!.")
+        if marks_start < marks_end:
+            cut = _back_over_space(working, marks_start, 0)
+            if not states[cut]:
+                working = working[:cut].strip()
 
     # Reported in the order they were typed: the trailing ones came off
     # back-to-front.
@@ -378,7 +461,9 @@ def normalise(line: str) -> str:
     # -- collision wildcard: "name all" → "name.*" in when collision lines ---
     if head == "when" and stripped.lower().startswith("when collision "):
         rest = stripped[len("when collision "):]
-        candidate = re.sub(r'(\w[\w.-]*)\s+all\b', r'\1.*', rest)
+        # Tried only where a name can start: from every letter of a long word
+        # it was quadratic. (`\sall` is where the last match may have ended.)
+        candidate = re.sub(r'(?:(?<![\w.-])|(?<=\sall))([.-]*\w[\w.-]*)\s+all\b', r'\1.*', rest)
         if candidate != rest:
             return "when collision " + candidate
 
@@ -500,7 +585,18 @@ def normalise(line: str) -> str:
         )
         if m:
             obj, _, desc = m.group(1), m.group(2), m.group(3).strip()
-            col = fuzzy_color(desc)
+            # A single bare word or a sum is already valid Rosh (a value's
+            # name, or text): only a known colour word is read as a colour,
+            # never a word that happens to contain one ("preferred" -> red;
+            # THE-LANGUAGE: plain English never reads a valid line as
+            # something else; BUGS 30 Nov).
+            if _OPERATOR_RE.search(desc):
+                col = None
+            elif re.fullmatch(r"[A-Za-z_][\w]*", desc):
+                low = desc.lower()
+                col = low if low in NAMED_COLORS else COLOR_SEMANTICS.get(low)
+            else:
+                col = fuzzy_color(desc)
             if col and desc.lower() != col:
                 lines = [f"set {obj}.color to {col}",
                          f"set {obj}.color_desc to {desc}"]
@@ -524,12 +620,20 @@ def normalise(line: str) -> str:
                 desc = desc[:-1]
             desc = desc.strip()
             words = desc.split()
-            if len(words) > 1:
+            # A sum is a valid line as written ("old + 1"), not a description.
+            if len(words) > 1 and not _OPERATOR_RE.search(m2.group(3)):
                 # Last word is the material noun; earlier words are adjectives
                 return (
                     f"set {obj}.material to {words[-1].lower()}\n"
                     f"set {obj}.material_desc to {desc}"
                 )
+
+    # "make the X <word>" with a definite article is a change to something already
+    # here. When no rule above knew the word, leave the line alone (it reads as not
+    # understood) rather than fall through to create and invent an object named
+    # after the last word (room tour, 20 Nov: "make the pond disappear").
+    if head == "make" and len(tokens) >= 4 and tokens[1].lower() in _DEFINITE:
+        return stripped
 
     # -- create aliases: build/put/place -> create -------------------------
     # BUT: "add X to Y" is a collection operation — leave it alone.

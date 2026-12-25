@@ -27,6 +27,8 @@ it.
 14. [Asset Registry and CLI](#asset-registry-and-cli)
 15. [Patterns and Examples](#patterns-and-examples)
 
+Rooms on rosh.cloud (goals, who may read a room's code, materials, lighting): [Rooms on rosh.cloud](#rooms-on-roshcloud).
+
 ---
 
 ## Getting Started
@@ -121,7 +123,7 @@ get count of visitors into n   # list length as an integer
 
 The first value fixes what kind of thing a name holds: a number, text, true or
 false, a list, or a thing. Giving it another kind is an error; `set x to nothing`
-frees the name. So are text times a number and dividing by zero.
+frees the name. Text times a number and dividing by zero are errors too.
 
 `set a.parent to object b` is a checked reference: `b` must exist, and while
 `a.parent` points at it `b` can't be destroyed, set to nothing or forgotten.
@@ -168,11 +170,12 @@ Properties are set with `set obj.property to value` and read with `{obj.property
 | `shape` | string | Primitive shape: `box`, `sphere`, `cylinder`, `cone`, `torus`, `plane` |
 | `rotation` | float | 2D rotation in degrees (0 = up, clockwise positive) |
 | `rx`, `ry`, `rz` | float | 3D rotation in radians (Three.js / world targets) |
-| `visible` | int | `0` hides; any other value shows. Cascades to children |
+| `visible` | true/false or int | `false` or `0` hides; `true` or any other number shows. A thing keeps the kind it was first given. Cascades to children |
 | `vx`, `vy` | float | Velocity per second (web/phaser; applied by runtime) |
 | `text_color` | string | Text colour. Default `#fff` |
 | `font_size` | string | Font size. Default `14px` |
 | `model` | string | URL to a GLB/GLTF 3D model (Three.js target) |
+| `material` | string | A painted surface in a room on rosh.cloud: `stone`, `brick`, `wood`, `flagstone`, `thatch` |
 | `_max_output` | int | Maximum console lines; excess trimmed from top |
 
 ---
@@ -197,7 +200,7 @@ Events are handled with `when <event>` (block) or `on <event>` (one-liner).
 | `destroy` | `name` | Object was destroyed |
 | `timer_done` | `name` | Timer widget reached zero |
 | `game_start` | — | Game lifecycle started |
-| `game_over` | — | Game lifecycle ended (auto-fires when `lives.count` hits 0) |
+| `game_over` | — | Game lifecycle ended (with `lives`: on `send check-lives` when `lives.count` is 0 or less) |
 | `game_restart` | — | Player restarted after game over |
 
 ### User-defined events
@@ -215,9 +218,8 @@ send scored value=10      # emit it; handlers receive value=10
 `when` handlers must be registered (i.e. appear earlier in the programme)
 before the matching `send` runs — a `send` fired before its `when` block has
 been reached has no handler to call yet. Payload values must be passed as
-`key=value` — `send scored 10` (a bare value with no key) is parsed but the
-value is silently dropped, since only `key=value` tokens are read into the
-payload.
+`key=value` — `send scored 10` (a bare value with no key) is refused:
+"send can't tell what '10' is".
 
 ### Delayed events
 
@@ -231,7 +233,7 @@ after 0.5 send scored value=5    # fire with payload
 Check `_keys.ArrowLeft == 1` inside a `when update` block:
 
 ```rosh
-on update
+when update
   if _keys.ArrowLeft == 1
     set player.x to player.x - 0.01
   end
@@ -273,7 +275,12 @@ end
 
 One `end` closes the whole chain.
 
+An `if` tests one thing. `and` and `or` are not understood, and a line that uses them is
+refused. For both tests, put one `if` inside another; for either, use `else if`.
+
 Operators: `>`, `<`, `>=`, `<=`, `==`, `!=`
+
+Comparisons in words (`is more than 50`, `is at most 50`, `is between 1 and 5`) are refused: use the signs.
 
 ### Repeat
 
@@ -324,9 +331,9 @@ Functions share the global state space — they read and write the same variable
 
 ## Scenes
 
-`create scene NAME` registers a scene. **The lines between `create scene` and
-its `end` are not scoped to that scene** — they run immediately, once, like
-any other top-level statement. Use `create scene` purely to register the
+`create scene NAME` registers a scene. It has no `end`, and **the lines after
+it are not scoped to that scene**: they run immediately, once, like any other
+top-level statement. Use `create scene` purely to register the
 scene and set its properties; put anything that should only happen while a
 particular scene is active inside a global `when scene_enter` / `when
 scene_exit` handler, gated on the `scene` value the event carries:
@@ -344,14 +351,21 @@ when scene_enter
   end
 end
 
-on keydown when key == " " go corridor
+when keydown
+  if key == " "
+    if _scene == "title"
+      go corridor
+    end
+  end
+end
 
 go title                  # navigate to a scene
 ```
 
 `go` triggers `scene_exit` on the current scene and `scene_enter` on the
 target scene, passing the scene name as `scene` — available inside the
-handler like any other event payload value.
+handler like any other event payload value. To `go` on a key press, use a
+`when keydown` block as above: the one-line `on` form can't run `go`.
 
 ```rosh
 background "#1a1a2e"       # set scene/canvas background (colour or image URL)
@@ -453,11 +467,11 @@ Manifests live in `rosh-lang/src/rosh_lang/media/asset_manifests/` as JSON. Each
 
 `model` is empty until a GLB is downloaded and either uploaded to the CDN (`https://assets.rosh.cloud/3d/`) or served locally at `/assets/3d/`.
 
-### Bundled manifests (18)
+### Bundled manifests (21)
 
 **General**: `ball`, `box`, `coin`, `door`, `key`, `painting`, `person`, `platform`, `stone`, `tree`
 
-**Museum / heritage**: `display_case`, `pedestal`, `exhibit_label`, `carved_relief`, `necklace`, `brooch`, `torch`, `spotlight`
+**Museum / heritage**: `display_case`, `pedestal`, `exhibit_label`, `carved_relief`, `necklace`, `brooch`, `torch`, `spotlight`, `amphora`, `cauldron`, `sword`
 
 ---
 
@@ -475,22 +489,21 @@ Config pairs are space-separated after the widget name. All keys are optional; d
 
 | Widget | Config keys | Default | Purpose |
 |--------|-------------|---------|---------|
-| `score` | `label x y bg text_color font_size anchor theme` | label="Score", x=0.01, y=0.01 | HUD score display |
-| `player` | `speed keys move x y width height color clamp_x clamp_y` | speed=0.05, keys=arrows | Keyboard-controlled ship/avatar |
+| `score` | `label x y bg text_color font_size anchor theme` | label="Score:", x=0.02, y=0.02 | HUD score display |
+| `player` | `speed keys move x y width height color clamp_x_min clamp_x_max clamp_y_min clamp_y_max` | speed=0.02, keys=arrows | Keyboard-controlled ship/avatar |
 | `controller` | `target keys touch touch_style speed move help fire fire_key fire_event clamp` | — | Universal input — keyboard + touch |
-| `lives` | `count auto_gameover x y bg text_color font_size` | count=3, auto_gameover=true | Lives counter; fires `game_over` at 0 |
-| `timer` | `total running x y bg text_color font_size` | total=60, running=false | Countdown; fires `timer_done` when done |
+| `lives` | `count auto_gameover x y bg text_color font_size` | count=3, auto_gameover=1 | Lives counter; `send check-lives` fires `game_over` at 0 or less |
+| `timer` | `total running x y bg text_color font_size` | total=60, running=1 | Countdown; fires `timer_done` when done |
 | `health-bar` | `max current x y bg text_color font_size` | max=100, current=100 | Health display |
 | `bullet` | `count vx vy color` | count=3, vy=-0.5 | Pooled projectile objects |
-| `explosion` | `count color` | count=5 | Pooled explosion particles |
+| `explosion` | `count color` | count=3 | Pooled explosion particles |
 | `hazard` | `count vx vy color width height sprite spawn_rate` | count=5 | Auto-spawning obstacle pool |
-| `ball` | `x y size color vx vy walls` | size=0.05, walls=true | Bouncing ball with wall reflection |
-| `starfield` | `count` | count=50 | Background scrolling stars |
-| `grid` | `rows cols size gap color` | rows=8, cols=8 | Cell grid overlay |
-| `enemy-grid` | `rows cols size gap color` | rows=3, cols=8 | Enemy formation |
-| `animation` | `target sheet frames speed mode` | speed=0.1, mode=loop | Spritesheet animator |
-| `fps` | `x y bg text_color font_size` | x=0.85, y=0.01 | FPS counter |
-| `score` | see above | | |
+| `ball` | `x y size color vx vy walls` | size=0.03, walls=all | Bouncing ball with wall reflection |
+| `starfield` | `count` | count=15 | Background scrolling stars |
+| `grid` | `rows cols spacing color` | rows=3, cols=3 | Cell grid overlay |
+| `enemy-grid` | `rows cols spacing color sprite drift` | rows=2, cols=5 | Enemy formation |
+| `animation` | `target sheet frames speed mode` | speed=8, mode=loop | Spritesheet animator |
+| `fps` | `x y bg text_color font_size` | x=0.90, y=0.95 | FPS counter |
 | `button` | (configure by setting button.label etc.) | — | Clickable button |
 | `label` | `text x y bg text_color font_size` | — | Static text label |
 | `message` | `text x y bg text_color font_size` | — | Overlay message |
@@ -505,7 +518,7 @@ Config pairs are space-separated after the widget name. All keys are optional; d
 use score label "Points" x 0.01 y 0.01
 use lives count 5
 use timer total 90
-use player speed 0.04 move x clamp_x true
+use player speed 0.04 move x clamp_x_min 0.1 clamp_x_max 0.7
 use controller target player touch true fire true fire_key " "
 use bullet count 5 vy -0.6 color "#ff0"
 use hazard count 8 sprite "red asteroid" spawn_rate 2
@@ -521,7 +534,7 @@ use hazard count 8 sprite "red asteroid" spawn_rate 2
 rosh hello.rosh
 ```
 
-`print` writes to stdout. Events are not active (no game loop). Good for scripts and REPL exploration.
+`print` writes to stdout. There is no game loop, so nothing clicks, ticks or collides by itself, but you can send any event by hand: `send click_door` runs `when click_door`. Good for scripts, REPL exploration and testing a room's puzzle logic.
 
 ### Web
 
@@ -551,13 +564,13 @@ Renders via [Phaser 3](https://phaser.io) on a `<canvas>`. Physics, collision de
 rosh hello.rosh --target threejs --run
 ```
 
-Renders via [Three.js](https://threejs.org). Objects become 3D meshes. Additional properties active:
+Renders via [Three.js](https://threejs.org). Objects become 3D meshes. Positions and sizes are scene units (think metres), so `set ball.x to -2` is two units left of the centre. A programme that looks 2D (every `x` between 0 and about 1, and no `z`) is shown as a tilted 2D board instead, with `x` and `y` read as fractions, as on the web target. Additional properties active:
 
 | Property | Description |
 |----------|-------------|
 | `z` | Depth position |
-| `shape` | `box`, `sphere`, `cylinder`, `cone`, `torus`, `plane` |
-| `rx`, `ry`, `rz` | Rotation in radians |
+| `shape` | `box` (or `cube`), `sphere`, `cylinder`, `cone`, `torus`, `plane` |
+| `rx`, `ry`, `rz` | Rotation in radians (a room on rosh.cloud uses `turn`, in degrees) |
 | `model` | URL to a GLB model file |
 
 The scene includes orbit controls — drag to rotate, scroll to zoom.
@@ -591,6 +604,39 @@ roshworld --start                 # start the rosh-world server in background
 roshworld --open rosh/museum      # open 3D viewer in browser
 roshworld --stop                  # stop the background server
 ```
+
+### Rooms on rosh.cloud
+
+A room on rosh.cloud sets itself up in its own code: `set room.<setting>` lines say
+how it behaves, and `# <setting>:` comment lines at the top say how the page draws
+it. This one has a goal (solving the door shows everyone the finish card, with
+`room.goal_said` on it), keeps its code to its owner (`room.rule.read_code`), paints
+a wall (`material`), asks for filmic light (`# tone: filmic`) and gives the door a
+button of its own (an action line):
+
+```rosh
+# sky: #0f0c0a
+# tone: filmic 1.2
+set room.title to "The Cellar"
+set room.rule.read_code to 9
+set room.goal to "door"
+set room.goal_said to "You're out, and the cellar keeps its secrets."
+
+create object back_wall
+set back_wall.material to stone
+
+create object door
+set door.answer to "1887"
+action knock on door as "Knock"
+block action take on door
+
+when action_knock
+  say Something knocks back.
+end
+```
+
+Every room setting, look line and material, with what each does: the Room Settings
+section of `rosh-portal/docs/reference/syntax.md` (rosh.cloud/docs/syntax).
 
 ---
 
@@ -734,6 +780,7 @@ when collision bullet.* enemy
   set score.value to score.value + 1
 end
 
+# after taking a life, `send check-lives`; at 0 this runs
 when game_over
   print "Game over — Score: {score.value}"
 end
@@ -751,12 +798,14 @@ set cube.x to -2
 set cube.y to 1
 set cube.shape to "box"
 set cube.color to "cyan"
+set cube.ry to 0
 
 create object sphere
 set sphere.x to 2
 set sphere.y to 1
 set sphere.shape to "sphere"
 set sphere.color to "orange"
+set sphere.ry to 0
 
 on update set cube.ry to cube.ry + 0.02
 on update set sphere.ry to sphere.ry + 0.03
@@ -805,7 +854,13 @@ use title-screen title "My Game" subtitle "Press space"
 use score
 use player speed 0.04
 
-on keydown when key == " " go game
+when keydown
+  if key == " "
+    if _scene == "title"
+      go game
+    end
+  end
+end
 
 go title
 ```

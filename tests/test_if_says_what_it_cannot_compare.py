@@ -56,3 +56,30 @@ def test_an_event_name_with_go_in_it_is_still_one_name():
     # Making `go` an action renamed `ready_go` to `ready`.
     statement = parse_string("on ready go say hello", normalise=False).statements[0]
     assert (statement.event, statement.action) == ("ready_go", "say")
+
+
+@pytest.mark.parametrize("condition, word", [
+    ("a == 1 and b == 1", "and"), ("a is 1 and b is 1", "and"), ("a <= 50 and b <= 200", "and"),
+    ("a == 1 or a == 2", "or"), ("a > 0 and < 5", "and"), ("a > 0 and b", "and"), ("a and b == 1", "and"),
+    ('t == "x" and a == 1', "and"), ("a == 1 and not carrying key", "and"),
+])
+def test_two_tests_in_one_if_are_refused_not_quietly_false(condition, word):
+    for normalise in (True, False):
+        if " is " in condition and not normalise:
+            continue
+        with pytest.raises(ParseError) as err:
+            parse_string(f'set a to 1\nif {condition}\nprint "x"\nend', normalise=normalise)
+        assert err.value.line == 2
+        assert f"doesn't understand '{word}'" in str(err.value)
+
+
+def test_else_if_refuses_two_tests_too():
+    with pytest.raises(ParseError):
+        parse_string('set a to 1\nif a == 2\nprint "x"\nelse if a == 1 and a == 1\nprint "y"\nend')
+
+
+@pytest.mark.parametrize("value", ["salt and pepper", '"a == 1 and b == 1"', "now or never"])
+def test_and_inside_text_is_still_text(value):
+    text = value.strip('"')
+    runtime = _run(f'set t to "{text}"\nset seen to 0\nif t == {value}\nset seen to 1\nend')
+    assert runtime.state["seen"] == 1

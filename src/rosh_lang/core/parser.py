@@ -42,6 +42,7 @@ from rosh_lang.core.model import (
     RemoveStatement,
     RepeatStatement,
     SayStatement,
+    CarryStatement,
     SendStatement,
     SetStatement,
     SoundStatement,
@@ -130,9 +131,10 @@ def parse_string(
     for i, raw_line in expanded_lines:
         stripped = raw_line.strip()
         # "else if ..." → ElseStatement + IfStatement (same line number)
-        if stripped.lower().startswith("else ") and stripped[5:].strip().lower().startswith("if "):
+        # Any space between them, a tab too (a tab made it a plain `else`, 30 Nov).
+        if re.match(r"else\s+if\s", stripped, flags=re.IGNORECASE):
             statements.append(ElseStatement(line=i))
-            if_part = stripped[5:].strip()
+            if_part = stripped[4:].strip()
             statements.append(_parse_line(if_part, line=i, source=source, allow_extensions=allow_extensions))
         else:
             stmt = _parse_line(raw_line, line=i, source=source, allow_extensions=allow_extensions)
@@ -251,6 +253,16 @@ def _collect_structured_if(
     ), i
 
 
+def _parse_else(stripped: str, line: int, source: str) -> ElseStatement:
+    # `else` takes nothing after it; anything else there was dropped without a word.
+    if stripped.split(None, 1)[1:]:
+        raise ParseError(
+            "else stands on its own line; put what it does on the next line",
+            line=line, source=source,
+        )
+    return ElseStatement(line=line)
+
+
 def _collect_structured_body(
     stmts: list[Statement], start: int, source: str
 ) -> tuple[list[Statement], int, str]:
@@ -262,6 +274,14 @@ def _collect_structured_body(
             return body, i + 1, "end"
         if isinstance(stmt, ElseStatement):
             return body, i + 1, "else"
+        # Its `end` closed the outer block, and its body ran at once with no
+        # event sent (1 Dec).
+        if isinstance(stmt, WhenStatement):
+            raise ParseError(
+                f"when {stmt.event} goes on its own, not inside if, repeat, for each or define; "
+                "put it before or after that block",
+                line=stmt.line, source=source,
+            )
         if isinstance(stmt, _STRUCTURED_BLOCK_TYPES):
             collected, i = _collect_structured_statement(stmts, i, source)
             body.append(collected)
@@ -295,9 +315,10 @@ def _parse_line(raw: str, line: int, source: str, *, allow_extensions: bool = Fa
         "when": _parse_when,
         "end": lambda _s, _l, _src: EndStatement(line=_l),
         "if": _parse_if,
-        "else": lambda _s, _l, _src: ElseStatement(line=_l),
+        "else": _parse_else,
         "get": _parse_get,
         "say": _parse_say,
+        "carry": _parse_carry,
         "send": _parse_send,
         "event": _parse_event,
         "on": _parse_on,
@@ -319,6 +340,8 @@ def _parse_line(raw: str, line: int, source: str, *, allow_extensions: bool = Fa
         "add": _parse_add,
         "remove": _parse_remove,
         "for": _parse_for,
+        "action": _parse_action,
+        "block": _parse_block,
     }
 
     handler = dispatch.get(keyword)
@@ -351,7 +374,7 @@ def _parse_print(line_text: str, line: int, source: str) -> PrintStatement:
             )
         text = unquote(rest[1:-1]) if quote == '"' else rest[1:-1]
     else:
-        text = rest
+        return PrintStatement(text=rest, line=line, bare=True)
     return PrintStatement(text=text, line=line)
 
 
@@ -401,6 +424,7 @@ def _parse_create(line_text: str, line: int, source: str) -> CreateStatement:
         name, idx = _consume_multiword_name(tokens, idx, {"from", "as"})
         if not name:
             raise ParseError("create requires a name", line=line, source=source)
+    _check_name(name, line, source)
     parent = ""
     if idx < len(tokens) and tokens[idx].lower() == "from":
         idx += 1
@@ -408,6 +432,22 @@ def _parse_create(line_text: str, line: int, source: str) -> CreateStatement:
             raise ParseError("Expected parent name after 'from'", line=line, source=source)
         parent, idx = _consume_multiword_name(tokens, idx, set())
     return CreateStatement(kind=kind, name=name, parent=parent, count=count, line=line)
+
+
+# What a name may be (8 Nov 2026): the rule a live room already used for raw
+# messages, now the language's, for each part of a dotted path (b.child). `create object dragon?` made a thing nobody
+# could name again.
+_NAME_RE = re.compile(r"\A[A-Za-z_][\w-]{0,63}\Z")
+
+
+def _check_name(name: str, line: int, source: str) -> None:
+    """Refuse a bad name where it is made (THE-LANGUAGE Decided 5), not only in create."""
+    if not all(_NAME_RE.match(part) for part in name.split(".")):
+        raise ParseError(
+            f"{name!r} can't be a name: a name is a letter or _, then letters, digits, _ or - "
+            "(up to 64), so it can be said again later; a dot joins names, as in b.child",
+            line=line, source=source,
+        )
 
 
 def _parse_set(line_text: str, line: int, source: str) -> SetStatement:
@@ -432,8 +472,10 @@ def _parse_set(line_text: str, line: int, source: str) -> SetStatement:
             raise ParseError("set requires target and value", line=line, source=source)
         value_str = tokens[-1]
         target_str = " ".join(tokens[:-1])
+    spaced = False
     if "." not in target_str and " " in target_str:
         target = ".".join(target_str.split())
+        spaced = True
     elif "." in target_str and " " in target_str:
         # "ancient oak door.material" -> "ancient_oak_door.material" — the
         # object name may be a multi-word phrase (see _consume_multiword_name
@@ -454,7 +496,113 @@ def _parse_set(line_text: str, line: int, source: str) -> SetStatement:
         target = f"{'_'.join(name_part.split())}.{prop_part}"
     else:
         target = target_str
-    return SetStatement(target=target, value=value_str, line=line)
+    _check_name(target, line, source)
+    return SetStatement(target=target, value=value_str, line=line, spaced=spaced)
+
+
+# ── action / block action (P-066, ROGER-DECIDES 72a, 6 Dec 2026) ──
+#
+#   action knock on cabinet as "Knock"   -> set cabinet.custom_knock to "Knock"
+#   action knock as "Knock"              -> set room.custom_knock to "Knock"
+#   action open on cabinet as "Try it"   -> set cabinet.action_open to "Try it"
+#   block action knock on wall           -> set wall.custom_knock to ""
+#   block action take                    -> set room.action_take to ""
+#
+# Each is the `set` line it stands for, so the facts (and the JSON) are the same.
+
+_ACTION_LINE_RE = re.compile(
+    r"(?P<verb>\S+)(?:\s+on\s+(?P<thing>.+?))?(?:\s+as\s+(?P<label>.*))?", re.I | re.S)
+
+
+def _one_slip(a: str, b: str) -> bool:
+    """One letter added, dropped, changed, or two side by side swapped."""
+    if a == b or abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        diff = [i for i in range(len(a)) if a[i] != b[i]]
+        return len(diff) == 1 or (len(diff) == 2 and diff[1] == diff[0] + 1
+                                  and a[diff[0]] == b[diff[1]] and a[diff[1]] == b[diff[0]])
+    short, long_ = sorted((a, b), key=len)
+    return any(long_[:i] + long_[i + 1:] == short for i in range(len(long_)))
+
+
+def _action_fact(verb: str, keyword: str, line: int, source: str) -> str:
+    """The fact a verb names, `action_<standard play action>` or `custom_<own>`,
+    or a ParseError saying why it can't be one."""
+    from rosh_lang.core.actions import SPEC
+    actions = SPEC["actions"]
+    if verb in actions:
+        if actions[verb].get("group", "play") == "build":
+            raise ParseError(
+                f"'{verb}' is a build action, which a room can't turn on or off one at a time. "
+                "To turn all of them off: set room.build_actions to false",
+                line=line, source=source)
+        return f"action_{verb}"
+    near = [name for name in actions if len(name) >= 4 and _one_slip(verb, name)]
+    if near:
+        raise ParseError(f"'{verb}' isn't an action. Did you mean '{near[0]}'?", line=line, source=source)
+    if verb in SPEC["reserved"]:
+        raise ParseError(
+            f"'{verb}' is a Rosh word, so it can't name an action: '{verb} cabinet' would run as Rosh. "
+            "Choose another word",
+            line=line, source=source)
+    if not re.fullmatch(SPEC["custom_name_pattern"], verb):
+        raise ParseError(
+            f"'{verb}' can't name an action: use one lowercase word, letters and _ only, up to 24 "
+            f"(like: {keyword} knock)",
+            line=line, source=source)
+    return f"custom_{verb}"
+
+
+def _action_target(thing: str | None, fact: str) -> str:
+    owner = "_".join(thing.split()) if thing else "room"
+    return f"{owner}.{fact}"
+
+
+def _parse_action(line_text: str, line: int, source: str) -> SetStatement:
+    rest = line_text[len("action"):].strip()
+    parts = _ACTION_LINE_RE.fullmatch(rest) if rest else None
+    if not parts:
+        raise ParseError('action what? Write: action knock on cabinet as "Knock"', line=line, source=source)
+    verb = parts["verb"].lower()
+    thing = parts["thing"]
+    where = f" on {thing}" if thing else ""
+    fact = _action_fact(verb, "action", line, source)
+    label = parts["label"]
+    if label is None:
+        raise ParseError(
+            f"action {verb}{where} as what? Give its button's label: action {verb}{where} as \"{verb.capitalize()}\"",
+            line=line, source=source)
+    label = label.strip()
+    if len(label) >= 2 and label[0] == label[-1] and label[0] in "\"'":
+        text = label[1:-1]
+    else:
+        text = label
+        label = f'"{label}"'
+    if not text.strip():
+        raise ParseError(
+            f"An empty label turns the action off. Write that as: block action {verb}{where}",
+            line=line, source=source)
+    if '"' in label[1:-1] and label[0] == '"':
+        raise ParseError("A label can't hold a double quote; use single quotes around it", line=line, source=source)
+    return SetStatement(target=_action_target(thing, fact), value=label, line=line)
+
+
+def _parse_block(line_text: str, line: int, source: str) -> SetStatement:
+    rest = line_text[len("block"):].strip()
+    words = rest.split(None, 1)
+    if not words or words[0].lower() != "action" or len(words) < 2:
+        raise ParseError("block what? Write: block action knock on wall, or block action take",
+                         line=line, source=source)
+    parts = _ACTION_LINE_RE.fullmatch(words[1].strip())
+    if not parts:
+        raise ParseError("block action what? Write: block action knock on wall", line=line, source=source)
+    verb = parts["verb"].lower()
+    if parts["label"] is not None:
+        raise ParseError(f"block action {verb} takes no label: it turns the action off",
+                         line=line, source=source)
+    fact = _action_fact(verb, "block action", line, source)
+    return SetStatement(target=_action_target(parts["thing"], fact), value='""', line=line)
 
 
 def _parse_when(line_text: str, line: int, source: str) -> WhenStatement:
@@ -471,7 +619,26 @@ def _parse_when(line_text: str, line: int, source: str) -> WhenStatement:
         tokens = rest.split()
     event = tokens[0]
     args = tokens[1:]
+    # `when a > 0` registered an event called `a` and never fired. A block
+    # `when` names an event; a test belongs in `if` inside it.
+    if event.lower() not in _WHEN_EVENTS_WITH_ARGS and _WHEN_TEST_RE.search(
+            re.sub(r"\"[^\"]*\"|'[^']*'", "", rest)):
+        raise ParseError(
+            "when names an event, it can't test a value; use 'when <event>' and put "
+            "'if <name> > <value>' inside it",
+            line=line, source=source)
+    # `when big bang` registered `big` and never fired for `send big_bang`:
+    # only these events take words after them. Elsewhere a two-word name is
+    # joined with `_`, as in `event` and a one-line rule (Roger, 1 Dec).
+    if (args and event.lower() not in _WHEN_EVENTS_WITH_ARGS
+            and all(re.fullmatch(r"[A-Za-z_]\w*", t) for t in args)):
+        event = "_".join(tokens)
+        args = []
     return WhenStatement(event=event, args=args, line=line)
+
+
+_WHEN_TEST_RE = re.compile(r"[<>]|[=!]=|\s(?:is|equals)\s")
+_WHEN_EVENTS_WITH_ARGS = {"click", "collision", "keydown", "keyup", "key"}
 
 
 def _parse_get(line_text: str, line: int, source: str) -> GetStatement:
@@ -482,6 +649,13 @@ def _parse_get(line_text: str, line: int, source: str) -> GetStatement:
     if not target:
         raise ParseError("get requires a target", line=line, source=source)
     return GetStatement(target=target, into=into, line=line)
+
+
+def _parse_carry(line_text: str, line: int, source: str) -> CarryStatement:
+    name = line_text[len("carry"):].strip()
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+        raise ParseError("carry requires one thing's name", line=line, source=source)
+    return CarryStatement(name=name, line=line)
 
 
 def _parse_say(line_text: str, line: int, source: str) -> SayStatement:
@@ -529,8 +703,18 @@ def _parse_event(line_text: str, line: int, source: str) -> EventStatement:
 # What the one-line `on` form can do (Runtime._fire_listener runs each); an
 # event's name ends at the first of these, so adding one renames events that
 # contain it (`on ready go say hi` is the event ready_go).
-ON_ACTIONS = ("set", "send", "say", "print", "destroy", "do", "play")
+_PLAIN_WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+ON_ACTIONS = ("set", "send", "say", "print", "destroy", "do", "play", "carry")
 _ON_ACTION_WORDS = {"when", *ON_ACTIONS}
+
+# A word of a one-line rule, with any quoted text in it kept whole, spaces and
+# all. A quote opens text only at the start of a word or after = [ , ( +, so the
+# one in `don't` doesn't. Unfinished text runs to the end of the line, which
+# also stops a long line being scanned again from every quote.
+_RULE_WORD_RE = re.compile(
+    r"""(?:(?<![^\s=\[,(+])(?:"(?:\\.|[^"\\])*(?:"|\\?\Z)|'(?:\\.|[^'\\])*(?:'|\\?\Z))|\S)+""",
+    re.DOTALL,
+)
 
 
 def _parse_on(line_text: str, line: int, source: str) -> OnStatement:
@@ -541,7 +725,9 @@ def _parse_on(line_text: str, line: int, source: str) -> OnStatement:
     event, idx = _consume_multiword_name(tokens, 0, _ON_ACTION_WORDS)
     if not event:
         raise ParseError("on requires an event and action", line=line, source=source)
-    remaining = tokens[idx:]
+    # `" ".join` of plain split words squeezed the spaces inside quoted text.
+    after_event = rest.split(None, idx)[idx:]
+    remaining = _RULE_WORD_RE.findall(after_event[0]) if after_event else []
 
     # `on ping if t > 1 ...` was read as an event called ping_if_t_>_1, which never fires.
     if any(token.lower() == "if" for token in tokens[1:idx + 1]):
@@ -555,8 +741,50 @@ def _parse_on(line_text: str, line: int, source: str) -> OnStatement:
         # Parse condition: field op value
         if len(remaining) < 4:
             raise ParseError("on ... when requires: field op value action", line=line, source=source)
+        # A name of several words is joined with underscores, as create, event
+        # and set already do: `when high score > 3` reads high_score (Roger, 1 Dec).
+        while (len(remaining) > 4 and _PLAIN_WORD_RE.fullmatch(remaining[2])
+               and remaining[2].lower() not in ("is", "equals")
+               and (remaining[3] in _IF_OPERATORS or remaining[3].lower() in ("is", "equals"))):
+            remaining[1:3] = [remaining[1] + "_" + remaining[2]]
         cond_field = remaining[1]
         cond_op = remaining[2]
+        # `is` and `equals` mean ==, as in `if`. Left as typed they matched
+        # nothing, so the rule never fired and said nothing (30 Nov).
+        if cond_op.lower() in ("is", "equals"):
+            if cond_op.lower() == "is" and remaining[3].lower() == "not" and len(remaining) > 4:
+                cond_op = "!="
+                del remaining[3]
+            else:
+                cond_op = "=="
+        # `=`, `===`, `k =5` and `k=5` were accepted, and never fired on Python.
+        if cond_op not in _IF_OPERATORS:
+            stuck = next((word for word in (cond_op, cond_field, remaining[3])
+                          if "=" in word and word not in _IF_OPERATORS
+                          and word[0] not in "\"'"), "")
+            if stuck:
+                raise ParseError(
+                    f"on ... when doesn't know '{stuck}'; it compares with one of: "
+                    + " ".join(_IF_OPERATORS) + " (did you mean ==?)"
+                    + ("" if stuck == "=" else " Leave a space each side."),
+                    line=line, source=source,
+                )
+            # Any other word there was read as an operator that matches nothing,
+            # so the rule never fired and said nothing (1 Dec).
+            hint = (" Two things meeting needs the block form: when collision A B ... end."
+                    if cond_field.lower() == "collision" else "")
+            raise ParseError(
+                f"'{cond_op}' is not a valid comparison operator in on ... when; it compares "
+                f"with one of: " + " ".join(_IF_OPERATORS) + ", as in on ping when k == 1 set r to 1." + hint,
+                line=line, source=source,
+            )
+        # `k is =5` and `k is not =5` compared k with the text =5 (1 Dec).
+        if remaining[3].startswith("=") and remaining[3] != "=" and remaining[3] not in _IF_OPERATORS:
+            raise ParseError(
+                f"on ... when doesn't know '{remaining[2]} {remaining[3]}'; write on ping when "
+                f"{cond_field} {cond_op} {remaining[3].lstrip('=')} ...",
+                line=line, source=source,
+            )
         # Handle quoted condition values (e.g., when key == " ")
         # .split() breaks quoted strings with spaces into multiple tokens
         if remaining[3].startswith('"') or remaining[3].startswith("'"):
@@ -580,6 +808,16 @@ def _parse_on(line_text: str, line: int, source: str) -> OnStatement:
         else:
             cond_value = remaining[3]
             remaining = remaining[4:]
+            # `when 5 < big box set ...` reads big_box, up to the action word.
+            while (_PLAIN_WORD_RE.fullmatch(cond_value) and len(remaining) > 1
+                   and _PLAIN_WORD_RE.fullmatch(remaining[0])
+                   and remaining[0].lower() not in ON_ACTIONS
+                   and remaining[0].lower() not in ("then", "and", "or")):
+                cond_value += "_" + remaining.pop(0)
+        if cond_op in ("==", "!="):
+            _refuse_comparison_in_words(
+                cond_field, cond_op, " ".join([cond_value.replace("_", " "), *remaining]),
+                "on ... when", line, source)
         condition = f"{cond_field} {cond_op} {cond_value}"
 
     if not remaining:
@@ -587,6 +825,19 @@ def _parse_on(line_text: str, line: int, source: str) -> OnStatement:
 
     action = remaining[0].lower()
     args = " ".join(remaining[1:])
+    # Any other word was kept as the action, and the rule did nothing when it fired (1 Dec).
+    if action not in ON_ACTIONS:
+        if action in ("then", "and", "or"):
+            why = ("a one-line rule has no then; the action follows the condition"
+                   if action == "then" else
+                   "a one-line rule tests one thing; for both, use a when block with one if inside another")
+        else:
+            why = (f"after the condition, '{remaining[0]}' isn't something a one-line rule can do"
+                   " (a name is one word, as in big_box)")
+        raise ParseError(
+            why + "; it does one of: " + ", ".join(ON_ACTIONS) + ", as in on ping when k == 1 set r to 1",
+            line=line, source=source,
+        )
 
     return OnStatement(event=event, action=action, args=args, condition=condition, line=line)
 
@@ -799,7 +1050,12 @@ def _parse_if(line_text: str, line: int, source: str) -> IfStatement:
         rest = rest[:-5].strip()
     if not rest:
         raise ParseError("if requires a condition (field op value)", line=line, source=source)
-    tokens = rest.split()
+    # Quoted text on the left is one thing: `if "a b" == t` (noted 30 Nov).
+    quoted_left = re.match(r"""("[^"]*"|'[^']*')\s+(.*)$""", rest)
+    tokens = [quoted_left.group(1), *quoted_left.group(2).split()] if quoted_left else rest.split()
+    # A name, or a kind from `fits` (hyphens, a UUID), quoted or not (Codex, 20 Nov).
+    if re.fullmatch(r"""(?:not )?carrying (["']?)[A-Za-z0-9_][A-Za-z0-9_-]*\1""", " ".join(tokens), re.I):
+        return IfStatement(condition=" ".join(tokens), line=line)
     if len(tokens) < 3:
         raise ParseError(
             "if condition must be: field op value",
@@ -808,6 +1064,8 @@ def _parse_if(line_text: str, line: int, source: str) -> IfStatement:
     # Any other word here was a condition that could never be true, with no
     # error at all: `if visits = 5`, `if visits is 5` (BUGS.md 27 Oct).
     op = tokens[1]
+    if op.lower() in ("and", "or"):
+        raise ParseError(_one_test_only(op), line=line, source=source)
     if op not in _IF_OPERATORS:
         hint = {"=": "==", "is": "==", "equals": "==", "<>": "!=", "=>": ">=", "=<": "<="}.get(op.lower())
         if op.lower() == "is" and tokens[2].lower() == "not":
@@ -819,11 +1077,78 @@ def _parse_if(line_text: str, line: int, source: str) -> IfStatement:
         )
     # The whole value, not its first word: `if t.label == "big box"` compared
     # with `"big` and was never true.
-    condition = " ".join([tokens[0], op, rest.split(None, 2)[2]])
+    value = quoted_left.group(2).split(None, 1)[1] if quoted_left else rest.split(None, 2)[2]
+    if value.startswith("=") and value.split()[0] not in ("=", *_IF_OPERATORS):
+        raise ParseError(
+            f"if doesn't know '{op} {value.split()[0]}'; write if {tokens[0]} {op} {value.lstrip('=')}",
+            line=line, source=source,
+        )
+    # `and` / `or` were never read: the rest of the line became the value, so
+    # `if a == 1 and b == 1` was quietly never true (BUGS.md 20 Dec).
+    bare = re.sub(r""""[^"]*"|'[^']*'""", '""', value)
+    joined = _JOINED_TEST_RE.search(bare) or _NUMBER_THEN_JOIN_RE.match(bare)
+    if joined:
+        raise ParseError(_one_test_only(joined.group(1)), line=line, source=source)
+    if op in ("==", "!="):
+        _refuse_comparison_in_words(tokens[0], op, value, "if", line, source)
+        _refuse_a_list(tokens[0], bare, "if", line, source)
+    condition = " ".join([tokens[0], op, value])
     return IfStatement(condition=condition, line=line)
 
 
 _IF_OPERATORS = ("==", "!=", ">", "<", ">=", "<=")
+
+# `role == "admin" or "manager"`, `role is admin, manager`, `role is one of a b`
+# compared role with the whole text, so the rule never matched.
+_LIST_RE = re.compile(r'^(?:one\s+of|any\s+of|either)\s|"\s+or\s+"|[^\s",]\s*,\s', re.I)
+
+
+def _refuse_a_list(field: str, bare: str, form: str, line: int, source: str) -> None:
+    if _LIST_RE.search(bare):
+        raise ParseError(
+            f"{form} compares with one value, not a list; test each value in its own {form} "
+            f"(or use else if), or quote the text if you meant it as one piece",
+            line=line, source=source,
+        )
+
+# `cost is more than 50` compared cost with the text "more than 50", so the rule
+# never fired. `over` and the like need a number after them: "over" can be text.
+_COMPARISON_IN_WORDS_RE = re.compile(
+    r"(?P<word>(?:no\s+)?(?:more|less|fewer|greater|higher|lower|bigger|smaller|larger)\s+than(?=\s+\S)"
+    r"|(?:at\s+least|at\s+most|over|under|above|below)(?=\s+[£$€]?-?\.?\d)"
+    r"|between(?=\s+\S+\s+and\s+\S))", re.I)
+
+
+def _refuse_comparison_in_words(field: str, op: str, value: str, form: str, line: int, source: str) -> None:
+    found = _COMPARISON_IN_WORDS_RE.match(value)
+    if not found:
+        return
+    words = " ".join(found.group("word").lower().split())
+    if words == "between":
+        how = f"test each end: {field} >= the low one and, inside that, {field} <= the high one"
+    else:
+        how = f"use one of: {' '.join(_IF_OPERATORS)}"
+        sign = {"at least": ">=", "no less than": ">=", "at most": "<=", "no more than": "<="}.get(words)
+        if not sign and not words.startswith("no "):
+            sign = "<" if words.split()[0] in ("less", "fewer", "lower", "smaller", "under", "below") else ">"
+        if op == "==" and sign:
+            how = f"write {field} {sign} {value[found.end():].strip()}"
+    raise ParseError(
+        f"{form} can't compare in words ('{words}'); {how} (quote the text if you meant those words)",
+        line=line, source=source,
+    )
+
+
+# A second test after `and` / `or`, as opposed to text such as `salt and pepper`.
+_JOINED_TEST_RE = re.compile(
+    r"\s(and|or)\s+(?:(?:not\s+)?carrying\s|(?:\S+\s+)?(?:==|!=|>=|<=|>|<|is|equals)(?:\s|$))", re.I)
+_NUMBER_THEN_JOIN_RE = re.compile(r"-?\d+(?:\.\d+)?\s+(and|or)\s", re.I)
+
+
+def _one_test_only(word: str) -> str:
+    how = ("for both, put one if inside another" if word.lower() == "and"
+           else "for either, use if and then else if")
+    return f"if tests one thing, so it doesn't understand '{word}'; {how} (quote the text if '{word}' is part of it)"
 
 
 def _collect_if_blocks(
@@ -922,6 +1247,8 @@ def _parse_define(line_text: str, line: int, source: str) -> DefineStatement:
     params: list[str] = []
     if len(tokens) > 1 and tokens[1].lower() == "with":
         params = tokens[2:]
+    for each in [name, *params]:
+        _check_name(each, line, source)
     return DefineStatement(name=name, params=params, line=line)
 
 
@@ -981,6 +1308,7 @@ def _parse_repeat(line_text: str, line: int, source: str) -> RepeatStatement:
     var = ""
     if len(tokens) >= 3 and tokens[1].lower() == "as":
         var = tokens[2]
+        _check_name(var, line, source)
     return RepeatStatement(count=count, var=var, line=line)
 
 
@@ -1048,6 +1376,8 @@ def _parse_add(line_text: str, line: int, source: str) -> AddStatement:
     target = " ".join(tokens[to_idx + 1:])
     if not item or not target:
         raise ParseError("add requires: add <item> to <list>", line=line, source=source)
+    if " " not in target:  # a one-word list name; longer phrases are read elsewhere
+        _check_name(target, line, source)
     return AddStatement(item=item, target=target, line=line)
 
 
@@ -1082,6 +1412,7 @@ def _parse_for(line_text: str, line: int, source: str) -> ForEachStatement:
         raise ParseError(
             "for requires: for each <var> in <list>", line=line, source=source
         )
+    _check_name(var, line, source)
     return ForEachStatement(var=var, target=target, line=line)
 
 

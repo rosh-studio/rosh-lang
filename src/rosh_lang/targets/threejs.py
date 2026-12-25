@@ -31,7 +31,12 @@ from rosh_lang.targets.web import _generate_audio_data, _json_for_inline_script
 THREEJS_CDN = "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"
 ORBIT_CDN = "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"
 GLTF_CDN = "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"
-COPYRIGHT = "(c) Rosh Studio 2026 — rosh.cloud"
+# Each file's fingerprint (Subresource Integrity): a browser refuses a changed copy, so a
+# compromised CDN can't put code in the page (16 Nov 2026; npm's own archive, checked).
+THREEJS_SRI = "sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu"
+ORBIT_SRI = "sha384-wagZhIFgY4hD+7awjQjR4e2E294y6J2HSnd8eTNc15ZubTeQeVRZwhQJ+W6hnBsf"
+GLTF_SRI = "sha384-fljlqkjWlmSFjkESkQvm77heIZpoWmXEOzlCA7kOpGUH+95Zk0yGfQieWM2q136E"
+COPYRIGHT = "(c) Roger Dubar 2026 — rosh.cloud"
 
 # rosh-natural.js — shared NLP layer; inlined at build time so standalone demos
 # (uploaded to R2) carry it without needing the portal as a dependency.
@@ -177,9 +182,9 @@ def _threejs_html_page(script: str) -> str:
 <body>
   <div id="scene-container"></div>
   <footer>{escape(COPYRIGHT)}</footer>
-  <script src="{THREEJS_CDN}"></script>
-  <script src="{ORBIT_CDN}"></script>
-  <script src="{GLTF_CDN}"></script>
+  <script src="{THREEJS_CDN}" integrity="{THREEJS_SRI}" crossorigin="anonymous"></script>
+  <script src="{ORBIT_CDN}" integrity="{ORBIT_SRI}" crossorigin="anonymous"></script>
+  <script src="{GLTF_CDN}" integrity="{GLTF_SRI}" crossorigin="anonymous"></script>
   <script>
 {ROSH_NATURAL_JS}
   </script>

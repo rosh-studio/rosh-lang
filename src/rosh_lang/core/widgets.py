@@ -510,6 +510,7 @@ def _prefix_statement(stmt: Statement, ns: str) -> Statement:
         return PrintStatement(
             text=_prefix_interpolation(stmt.text, ns),
             line=stmt.line,
+            bare=getattr(stmt, "bare", False),
         )
 
     if isinstance(stmt, SayStatement):

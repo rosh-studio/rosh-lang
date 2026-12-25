@@ -1,8 +1,24 @@
 # What a line of Rosh means
 
 This page and `cases.json` beside it are the definition. Any engine that passes the cases runs Rosh, whatever it is
-written in. If this page and a case disagree, that's a bug in one of them; if an engine and a case disagree, the bug
-is in the engine, or the case is wrong and gets changed on purpose.
+written in.
+
+## Who decides what's true (8 Nov 2026)
+
+One arbiter for each question, in this order:
+
+1. **What a line of Rosh means:** this page and `cases.json`. Nothing else outranks them.
+2. **How a line is written, for people reading:** `rosh-portal/docs/reference/syntax.md` (rosh.cloud/docs/syntax).
+   It must agree with this page. Where they disagree, this page wins and the guide is fixed.
+3. **Engines** (the Python runtime, compiled JavaScript, the portal's live rooms, the browser page): they implement
+   the definition. If an engine and a case disagree, the engine is wrong, unless the case is changed on purpose.
+4. **A value:** what's stored is the truth. A renderer may limit what it draws, and says so when it does; it never
+   changes the value.
+5. **Other tests:** evidence that an engine follows the definition, not a source of it. `cases.json` is the
+   exception, because it's part of the definition.
+
+A case or this page changes only by a decision the language's maintainer has made and recorded, noted where the
+change is made. A disagreement nobody has decided is reported, not settled by whoever edits first.
 
 ## The rule everything else follows
 
@@ -45,6 +61,10 @@ it as something else: `add 1 to items` is a list statement, not "make one thing 
 | `add 1 to items` | Adds to a list, starting it if needed | The target exists and isn't a list; the item is itself a list |
 | `remove 1 from items` | Removes the first match; no match changes nothing | |
 | `for each v in items` ... `end` | Runs the body per item | The target isn't a list |
+| `action knock on cabinet as "Knock"` | Gives `cabinet` its own action, Knock: the same as `set cabinet.custom_knock to "Knock"`. Without `on cabinet`, every thing in the room gets it (`room.custom_knock`). With a standard play action's name (`action open on cabinet as "Try the handle"`), it relabels that one (`cabinet.action_open`) | No label, or an empty one; the name is a word Rosh reserves (`actions.json`), a build action, one slip from a standard action's name, or not one lowercase word |
+| `block action knock on wall` | Takes the action off `wall`'s menu and refuses its typed form there: `set wall.custom_knock to ""` (or `wall.action_take` for a standard one). Without `on wall`, for the whole room | As for `action`, and a label |
+| `carry key` | Puts `key` in the pocket of whoever caused the rule it sits in. `if carrying key` / `if not carrying key` asks whether they hold it | Outside a rule; outside a shared room (nobody to carry for); no name, or more than one |
+| `forget torc.color` | Takes that one property off `torc`, so it no longer has it. Forgetting one it never had changes nothing. Also drops a reference (`forget a.parent`) | No thing and property; a space either side of the dot; a thing that doesn't exist |
 
 Any other first word on a line is refused. So is a stray `else` or `end`, text over 100,000 characters, a number too
 big to hold (beyond about 1e308) and more than 64 values in one expression, because a value can grow by itself in a loop. A list holds up to 10,000 items of
@@ -74,15 +94,19 @@ of the room still loads, because a room is a document someone is editing. A scri
 4. **A failed line changes nothing it shouldn't.** Parameters, loop names and event values go back on every way out, and
    a name they hide isn't touched. In a live room, a refused command leaves the room as it was, including what can't be seen.
 
+5. **A name is a letter or `_`, then letters, digits, `_` or `-`, 64 characters at most.** A dot joins names (`b.child`), and
+   each part follows the same rule. Anything else is refused where it's made, so every name can be said again later:
+   `create object dragon?` is an error, not a thing nobody can name (8 Nov 2026).
+
 ## Not settled yet
 
 These are listed so nobody mistakes them for what the engines do today.
 
-5. **New properties and permissions.** Giving a thing that exists a new property is allowed: it's how all Rosh is
+6. **New properties and permissions.** Giving a thing that exists a new property is allowed: it's how all Rosh is
    written, and `create` can't carry properties, so fixing them at creation would need new syntax. Who may do it is a
    permissions question: in a shared room you can't change someone else's thing. Whether properties should ever be fixed
    at creation for security is a design decision not yet taken.
-6. **Does `set nosuch.x to 1` make `nosuch`?** Scripts and room files say yes; a live room refuses. Refusing catches
+7. **Does `set nosuch.x to 1` make `nosuch`?** Scripts and room files say yes; a live room refuses. Refusing catches
    typos; 22 lines in 10 existing sources rely on it.
 
 ## Known limits of this page

@@ -43,6 +43,21 @@ rosh my-game.rosh --target phaser --run
 
 That creates a working space shooter — score, lives, player, hazards, bullets, explosions, sound — and opens it in the browser. Edit `my-game.rosh` to make it your own.
 
+## Add Rosh to Your Own Project
+
+Type "make the crate red" at your own three.js scene. No account, key or AI service. This is a
+technology preview: if something breaks, open an
+[issue](https://github.com/rosh-studio/rosh-lang/issues) or write to info@rosh.cloud.
+
+```bash
+uvx --from rosh-lang@latest rosh kit install three rosh          # a plain page: rosh/ beside it
+uvx --from rosh-lang@latest rosh kit install three public/rosh   # a Vite project
+```
+
+Then follow the `README.md` in that folder: name what may change, add two lines to your code, and
+open your page with `?make`. A Godot 4 kit is included too (`rosh kit install godot addons/rosh`),
+less tried so far. To let an AI agent build rooms on rosh.cloud, see [MCP Server](#mcp-server).
+
 Full docs at [rosh.cloud/docs](https://rosh.cloud/docs) · [Syntax reference](https://rosh.cloud/docs/syntax)
 
 ---
@@ -127,7 +142,7 @@ Coordinates: `0.0`–`1.0` maps to percentage of the canvas. Values `>1.0` are t
 | `destroy` | `name` | Object destroyed |
 | `timer_done` | `name` | Timer widget finished |
 | `game_start` | — | Game started (via game-lifecycle widget) |
-| `game_over` | — | Lives reached zero; `game-lifecycle` enters its game-over phase |
+| `game_over` | — | Lives at zero, on `send check-lives`; `game-lifecycle` enters its game-over phase |
 | `game_restart` | — | Game restarted (via game-lifecycle widget) |
 
 ### Control Flow
@@ -236,8 +251,8 @@ component runs. Named instances therefore receive independent config.
 | `message` | .rosh | `text x y bg text_color font_size` | Overlay message box |
 | `title-screen` | .rosh | `title subtitle bg text_color font_size` | Title screen |
 | `coin` | .rosh | — | Collectible with sprite + sound |
-| `grid` | .py | `rows cols size gap color` | Configurable cell grid |
-| `enemy-grid` | .py | `rows cols size gap color` | Enemy formation with drift |
+| `grid` | .py | `rows cols spacing color` | Configurable cell grid |
+| `enemy-grid` | .py | `rows cols spacing color sprite drift` | Enemy formation with drift |
 | `starfield` | .py | `count` | Randomised background stars |
 | `bullet` | .py | `count vx vy color` | Pooled projectiles |
 | `explosion` | .py | `count color` | Pooled explosion effects |
@@ -603,7 +618,7 @@ rosh-lang/
 
 ## Licence
 
-**[MIT](LICENSE)** — Copyright 2026 Roger Dubar / Rosh Studio
+**[MIT](LICENSE)** — Copyright 2026 Roger Dubar
 
-Free to use, modify, and distribute for any purpose. "Rosh" is a trademark of
-Rosh Studio — forks are welcome, but the name isn't.
+Free to use, modify, and distribute for any purpose. The licence
+covers the code, not the Rosh name: forks are welcome, but please give yours its own name.

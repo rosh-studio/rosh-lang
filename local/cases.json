@@ -1,0 +1,276 @@
+{
+ "version": "0.1",
+ "note": "How a room kept in the game behaves, beyond the core cases (../conformance/cases.json). Every local engine runs these: rosh_local.gd, local.mjs. `live` runs after `code` as a live command; `saved` loads `code` line by line; `roundtrip` saves the room as Rosh and runs it again.",
+ "cases": [
+  {
+   "id": "live-refused-changes-nothing",
+   "code": "create object hut",
+   "expect": {
+    "refused": true,
+    "absent": "oak",
+    "said": []
+   },
+   "live": "create object oak\nsay planted\nset oak.shape to tree",
+   "note": "English becomes several lines; a refusal must not leave half a thing (review, 4 Dec)"
+  },
+  {
+   "id": "live-reports-what-changed",
+   "code": "create object hut",
+   "expect": {
+    "created": [
+     "oak"
+    ],
+    "state": {
+     "hut.color": "red"
+    }
+   },
+   "live": "create object oak\nset hut.color to red"
+  },
+  {
+   "id": "print-unknown-name-refused",
+   "code": "print \"n is {n}\"",
+   "expect": {
+    "refused": true
+   },
+   "note": "printed 'n is n' (review, 4 Dec)"
+  },
+  {
+   "id": "print-fills-once",
+   "code": "set n to 3\nset t to \"{n}\"\nprint t",
+   "expect": {
+    "output": "{n}"
+   },
+   "note": "a value isn't filled in again"
+  },
+  {
+   "id": "print-fills-property",
+   "code": "create object hut\nset hut.my-colour to \"red\"\nprint \"the hut is {hut.my-colour}\"",
+   "expect": {
+    "output": "the hut is red"
+   }
+  },
+  {
+   "id": "minus-without-spaces-refused",
+   "code": "set x to 5\nset y to x-1",
+   "expect": {
+    "refused": true
+   },
+   "note": "was kept as the text 'x-1' (review, 4 Dec)"
+  },
+  {
+   "id": "minus-with-spaces",
+   "code": "set x to 5\nset y to x - 1",
+   "expect": {
+    "state": {
+     "y": 4
+    }
+   }
+  },
+  {
+   "id": "hyphenated-word-is-text",
+   "code": "set colour to dark-red",
+   "expect": {
+    "state": {
+     "colour": "dark-red"
+    }
+   }
+  },
+  {
+   "id": "name-underscore-and-hyphen-property",
+   "code": "create object _hidden\nSET _hidden.my-prop to 2",
+   "expect": {
+    "state": {
+     "_hidden.my-prop": 2
+    }
+   }
+  },
+  {
+   "id": "name-65-letters-refused",
+   "code": "create object aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "id": "name-64-letters",
+   "code": "create object aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "expect": {
+    "exists": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   }
+  },
+  {
+   "id": "say-nothing-refused",
+   "code": "say",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "id": "number-literal-too-big",
+   "code": "set n to 1e309",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "id": "value-reference-blocks-destroy",
+   "code": "create object b\nset p to object b\ndestroy b",
+   "expect": {
+    "refused": true
+   },
+   "note": "only property references were checked (review, 4 Dec)"
+  },
+  {
+   "id": "shape-refused",
+   "code": "create object hut\nset hut.shape to tree",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "id": "colour-refused",
+   "code": "create object hut\nset hut.color to mustrad",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "id": "colour-shade",
+   "code": "create object hut\nset hut.color to darkred",
+   "expect": {
+    "state": {
+     "hut.color": "darkred"
+    }
+   }
+  },
+  {
+   "id": "saved-room-loads-what-it-can",
+   "code": "create object hut\nflurb\nset hut.color to red\ncreate object hut",
+   "expect": {
+    "state": {
+     "hut.color": "red"
+    },
+    "problems": 2,
+    "first_problem_line": 2
+   },
+   "saved": true
+  },
+  {
+   "id": "roundtrip",
+   "code": "create object hut\nset hut.label to \"the old hut\"\nset hut.color to darkred\ncreate object table\ncreate object lamp\nset lamp.parent to object table\nset lamp.x to 2.5\nset lamp.note to \"say \\\"hi\\\" \\\\ back\"\nset n to 4\nset greeting to \"a b\"\ncreate object m\nset m.size to nothing\nset m.size to \"big\"\nset m.z to nothing\nset tiny to 0.001\nset third to 1 / 3\nset huge to 1e20\nset lamp.y to -0.005\ncreate object b\nset pointer to object b\nset lamp.glow-colour to amber\ncreate object _secret",
+   "expect": {
+    "roundtrip": true
+   },
+   "roundtrip": true,
+   "note": "what a save used to get wrong (review, 4 Dec)"
+  },
+  {
+   "id": "carry-with-nobody-to-carry-for",
+   "code": "create object key\ncarry key",
+   "expect": {
+    "said": [
+     "There is no one to carry for outside a shared room."
+    ],
+    "exists": "key"
+   },
+   "note": "as rosh-lang says it with no shared room (13 Dec)"
+  },
+  {
+   "id": "forget-lets-go-of-a-reference",
+   "code": "create object table\ncreate object lamp\nset lamp.parent to object table\nforget lamp.parent\ndestroy table",
+   "expect": {
+    "absent": "table",
+    "exists": "lamp"
+   }
+  },
+  {
+   "id": "forget-room-fact",
+   "code": "block action take\nforget room.action_take\nset room.action_take to 5",
+   "expect": {
+    "state": {
+     "room.action_take": 5
+    }
+   }
+  },
+  {
+   "id": "forget-unknown-thing",
+   "code": "forget ghost.x",
+   "expect": {
+    "refused": true,
+    "absent": "ghost"
+   }
+  },
+  {
+   "id": "room-fact-reads-back",
+   "code": "block action take\naction knock as \"Knock\"\nprint \"{room.custom_knock} [{room.action_take}]\"",
+   "expect": {
+    "said": [
+     "Knock []"
+    ]
+   }
+  },
+  {
+   "id": "action-label-unquoted",
+   "code": "create object door\naction knock on door as knock twice",
+   "expect": {
+    "state": {
+     "door.custom_knock": "knock twice"
+    }
+   }
+  },
+  {
+   "id": "action-label-single-quotes",
+   "code": "create object door\naction knock on door as 'Say \"hi\"'",
+   "expect": {
+    "state": {
+     "door.custom_knock": "Say \"hi\""
+    }
+   }
+  },
+  {
+   "id": "action-label-inner-double-quote",
+   "code": "create object door\naction knock on door as \"Say \"hi\"\"",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "id": "action-thing-of-two-words",
+   "code": "create object big_door\naction knock on big door as \"Knock\"",
+   "expect": {
+    "state": {
+     "big_door.custom_knock": "Knock"
+    }
+   }
+  },
+  {
+   "id": "action-on-thing-not-here",
+   "code": "action knock on ghost as \"Knock\"",
+   "expect": {
+    "refused": true,
+    "absent": "ghost"
+   },
+   "note": "a live room refuses a thing that isn't here (THE-LANGUAGE.md, Decided 7); a Python script would make ghost"
+  },
+  {
+   "id": "action-refused-live-keeps-room",
+   "code": "action knock as \"Knock\"",
+   "live": "action knock as \"Bang\"\nforget ghost.x",
+   "expect": {
+    "refused": true,
+    "state": {
+     "room.custom_knock": "Knock"
+    }
+   },
+   "note": "a refused live command changes nothing, the room's own facts included (Decided 4)"
+  },
+  {
+   "id": "room-facts-roundtrip",
+   "code": "create object wall\nblock action knock on wall\naction knock as \"Knock\"\nblock action take\naction open as 'Try it'",
+   "expect": {
+    "roundtrip": true
+   },
+   "roundtrip": true
+  }
+ ]
+}

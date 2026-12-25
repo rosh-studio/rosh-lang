@@ -24,13 +24,13 @@ cd rosh-lang && uv run pytest -q       # expect the full suite to pass
 
 After code changes, reinstall:
 ```bash
-uv tool install --from /path/to/rosh-lang rosh-lang --force
+uv tool install --from /path/to/rosh-lang rosh-lang --force --reinstall-package rosh-lang
 ```
 
 Full syntax reference (all statement forms, object properties): see
-`rosh-portal/docs/reference/syntax.md` (also served live at rosh.cloud/docs/syntax) — this is the
-canonical spec Rule 5 below points to; don't let this file's copy drift out of sync with it, so
-it's not duplicated here.
+`rosh-portal/docs/reference/syntax.md` (also served live at rosh.cloud/docs/syntax), the guide to
+how lines are written. What a line means is defined by `conformance/THE-LANGUAGE.md` and its
+`cases.json`, which outrank the guide; it's not duplicated here.
 
 ## Events
 
@@ -88,9 +88,9 @@ is a plain `ls`/`find` away and not reproduced here either.
 2. **Test after every change**: `cd rosh-lang && uv run pytest -q`
 3. **Rebuild showcase** after completing build steps: `cd rosh-lang && uv run python tools/build_showcase.py`
 4. **Licence**: MIT. All widgets must declare `# licence: MIT`
-5. **Spec before code**: check the README and https://rosh.cloud/docs/syntax before implementing language behavior
+5. **Spec before code**: check `conformance/THE-LANGUAGE.md` and its cases (the definition), then https://rosh.cloud/docs/syntax, before implementing language behavior
 6. **Commits**: use `type: Short description`, with types like `feat`, `fix`, `docs`, `test`, `refactor`, or `chore`
-7. **Reinstall after changes**: `uv tool install --from .../rosh-lang rosh-lang --force`
+7. **Reinstall after changes**: `uv tool install --from .../rosh-lang rosh-lang --force --reinstall-package rosh-lang`
 
 ## Sprite Descriptions
 

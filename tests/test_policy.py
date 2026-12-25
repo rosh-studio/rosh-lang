@@ -6,7 +6,7 @@ from rosh_lang.core.policy import ACTIONS, LEVELS, PRESETS, allowed, level_named
 
 
 def test_the_four_named_levels():
-    assert LEVELS == {"look": 0, "build": 3, "edit": 5, "own": 9}
+    assert LEVELS == {"look": 0, "build": 3, "edit": 5, "manage": 7, "own": 9}
     assert level_named("edit") == 5
 
 
@@ -18,14 +18,16 @@ TABLE = {
     "create_visible":     (3, 9),
     "create_raw":         (3, 9),
     "edit_record":        (3, 9),
-    "change_others":      (9, 9),
-    "remove_room_things": (9, 9),
-    "remove_locked":      (9, 9),
-    "lock":               (9, 9),
-    "appears_as":         (9, 9),
+    "change_others":      (7, 7),
+    "change_room_things": (3, 3),
+    "remove_room_things": (7, 7),
+    "remove_locked":      (7, 7),
+    "lock":               (7, 7),
+    "appears_as":         (7, 7),
     "room_words":         (5, 5),
-    "reset_room":         (9, 9),
+    "reset_room":         (7, 7),
     "save_code":          (5, 5),
+    "read_code":          (5, 5),
 }
 
 

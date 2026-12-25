@@ -41,7 +41,7 @@ _THEME = Theme({
     "rosh.heading": "bold underline",
 })
 
-COPYRIGHT = "(c) Rosh Studio 2026 — rosh.cloud"
+COPYRIGHT = "(c) Roger Dubar 2026 — rosh.cloud"
 _HISTORY_FILE = Path.home() / ".rosh_history"
 _HISTORY_LOADED = False
 _HISTORY_SAVE_REGISTERED = False

@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rosh in a three.js page: no server</title>
+<!-- Serve the repo root (python3 -m http.server) and open /rosh-lang/local/demo.html.
+     Rosh runs here: the English rules (../english) and a room kept in the page (local.mjs).
+     Only three.js comes from a CDN; copy it beside this file to run with no network at all. -->
+<script src="../../rosh-portal/static/js/rosh-colors.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #9fc9e6; font: 15px/1.4 system-ui, sans-serif; }
+  #panel { position: absolute; left: 12px; bottom: 12px; width: min(560px, calc(100% - 24px)); }
+  #log { max-height: 30vh; overflow-y: auto; margin-bottom: 6px; display: flex; flex-direction: column; gap: 2px; }
+  #log div { white-space: pre-line; background: rgba(20, 28, 40, .72); color: #eef; padding: 3px 9px; border-radius: 6px; width: fit-content; max-width: 100%; }
+  #log .you { color: #ffe9a8; }
+  #log .rosh { color: #9fe0b0; font-family: ui-monospace, monospace; font-size: 13px; }
+  #log .no { color: #ffb4a0; }
+  #say { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 16px; border: 0; border-radius: 8px;
+         background: rgba(255, 255, 255, .92); outline: 2px solid transparent; }
+  #say:focus { outline-color: #3a7bd5; }
+  #top { position: absolute; left: 12px; top: 10px; right: 12px; display: flex; justify-content: space-between; gap: 12px;
+         color: #123; pointer-events: none; }
+  #top b { font-size: 17px; }
+  #top button { pointer-events: auto; border: 0; border-radius: 6px; padding: 5px 10px; background: rgba(255,255,255,.8); cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="top">
+  <div><b>Rosh, in the page</b><br>Type plain English or Rosh. No server: it all runs here, and it's kept for next time.</div>
+  <div><button id="reset">Start again</button></div>
+</div>
+<div id="panel">
+  <div id="log"></div>
+  <input id="say" placeholder="make 3 trees · make the hut red · make a blue ball called moon · look" autocomplete="off">
+</div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { Rules } from "../english/engine.mjs";
+import { RoshLocal } from "./local.mjs";
+
+const SAVE = "rosh-local-demo";
+const SEED = "create object hut\nset hut.x to -6\nset hut.z to -4\nset hut.width to 2\nset hut.depth to 2\nset hut.color to brown\n"
+  + "create object lamp\nset lamp.x to 5\nset lamp.z to -3\nset lamp.height to 2\nset lamp.width to 0.4\nset lamp.depth to 0.4\nset lamp.lit to no";
+const language = await (await fetch("../english/rules.json")).json();
+// A page's own words come first, as a game's do: here, lamps light.
+const rules = new Rules(language, [
+  { id: "demo-light", say: "light the {thing}", means: ["set {thing}.lit to yes"] },
+  { id: "demo-out", say: "put out the {thing}", means: ["set {thing}.lit to no"] },
+  { id: "demo-look", say: "look", means: ["look"] },
+  { id: "demo-look-around", say: "look around", means: ["look"] },
+]);
+let room = RoshLocal.withRules(language);
+
+// ---- the scene ----
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fc9e6);
+scene.fog = new THREE.Fog(0x9fc9e6, 30, 70);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+camera.position.set(9, 11, 15);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.5, 0);
+controls.maxPolarAngle = Math.PI * 0.48;
+scene.add(new THREE.HemisphereLight(0xdff0ff, 0x5a6b3a, 1.3));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(8, 16, 6);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 });
+sun.shadow.mapSize.set(2048, 2048);
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(24, 64), new THREE.MeshStandardMaterial({ color: 0x7fae5a, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+resize();
+
+// ---- drawing a record: its kind, else its shape, else what its name suggests ----
+const truthy = (v) => v === true || (typeof v === "number" && v !== 0) || ["yes", "true", "on", "1"].includes(String(v).toLowerCase());
+const num = (v, d) => (typeof v === "number" ? v : Number.isFinite(parseFloat(v)) ? parseFloat(v) : d);
+const mat = (hex, extra = {}) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.8, ...extra });
+function part(group, geo, hex, y, tinted = true) {
+  const m = new THREE.Mesh(geo, mat(hex));
+  m.position.y = y;
+  m.castShadow = m.receiveShadow = true;
+  m.userData.tinted = tinted;
+  group.add(m);
+  return m;
+}
+const KINDS = {
+  tree(g) { part(g, new THREE.CylinderGeometry(0.12, 0.2, 1.8), 0x74502b, 0.9, false); part(g, new THREE.SphereGeometry(0.9, 16, 12), 0x338c38, 2.3); },
+  rock(g) { part(g, new THREE.DodecahedronGeometry(0.6), 0x84848a, 0.4).scale.set(1.3, 0.8, 1); },
+  flower(g) { part(g, new THREE.CylinderGeometry(0.02, 0.02, 0.5), 0x4d9940, 0.25, false); part(g, new THREE.SphereGeometry(0.12), 0xf2669a, 0.52); },
+  campfire(g) {
+    for (let i = 0; i < 4; i++) part(g, new THREE.CylinderGeometry(0.08, 0.08, 1), 0x5a3820, 0.1, false).rotation.set(Math.PI / 2, 0, i * Math.PI / 4);
+    const f = part(g, new THREE.ConeGeometry(0.3, 0.8, 12), 0xff8c1a, 0.5, false);
+    f.material.emissive.set(0xff6a10);
+    f.material.emissiveIntensity = 2;
+    const l = new THREE.PointLight(0xff9a40, 8, 8);
+    l.position.y = 0.8;
+    g.add(l);
+  },
+};
+Object.assign(KINDS, { palm: KINDS.tree, stone: KINDS.rock, fire: KINDS.campfire, flowers: KINDS.flower });
+const SHAPES = {
+  cube: () => new THREE.BoxGeometry(1, 1, 1), sphere: () => new THREE.SphereGeometry(0.5, 24, 16),
+  cylinder: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 24), cone: () => new THREE.ConeGeometry(0.5, 1, 24),
+  torus: () => new THREE.TorusGeometry(0.35, 0.15, 12, 32), plane: () => new THREE.BoxGeometry(1, 0.02, 1),
+};
+const SHAPE_WORDS = { ball: "sphere", box: "cube", block: "cube", tower: "cylinder", pillar: "cylinder", ring: "torus", tent: "cone" };
+
+function kindOf(name, r) {
+  if (r.kind && KINDS[String(r.kind).toLowerCase()]) return String(r.kind).toLowerCase();
+  if (r.shape) return null;
+  let w = name.toLowerCase().replace(/-\d+$/, "").replace(/\d+$/, "");
+  if (!KINDS[w] && w.endsWith("s")) w = w.slice(0, -1);
+  return KINDS[w] ? w : null;
+}
+
+// The room's plain shapes (rosh-portal/placement.py PLAIN_SHAPES): their y is their middle;
+// anything else (a model) is drawn from its base. Checked by rosh-godot/tools/plain_shapes.py.
+const PLAIN_SHAPES = ["cube", "box", "block", "rectangle", "sphere", "ball", "circle", "orb",
+  "cylinder", "cone", "pyramid", "torus", "plane", "picture"];
+
+function draw(name, r) {
+  const g = new THREE.Group();
+  const kind = kindOf(name, r);
+  const size = num(r.size, 1);
+  if (kind) {
+    KINDS[kind](g);
+    g.scale.setScalar(size);
+  } else {
+    let shape = String(r.shape ?? "").toLowerCase();
+    if (!SHAPES[shape]) shape = SHAPE_WORDS[name.toLowerCase().replace(/-?\d+$/, "")] ?? "cube";
+    const w = num(r.width, 1) * size, h = num(r.height, 1) * size, d = num(r.depth, 1) * size;
+    const m = part(g, SHAPES[shape](), 0xcccccc, 0);
+    m.scale.set(w, h, d);
+    m.position.y = shape === "torus" ? h * 0.15 : h / 2;
+  }
+  if (r.color !== undefined) {
+    const hex = RoshColors.parse(String(r.color));
+    g.traverse((o) => { if (o.isMesh && o.userData.tinted) o.material.color.set(hex); });
+  }
+  if (truthy(r.lit)) {
+    g.traverse((o) => { if (o.isMesh) { o.material.emissive.set(0xffd27a); o.material.emissiveIntensity = 0.9; } });
+    const l = new THREE.PointLight(0xffd27a, 25, 14);
+    l.position.y = num(r.height, 1) * size + 0.5;
+    g.add(l);
+  }
+  g.position.set(num(r.x, 0), num(r.y, 0), num(r.z, 0));
+  // The room's rule (as Godot and the browser draw it, 4 Dec): with no y a thing stands on the
+  // ground; a plain shape's y is its middle. The record decides, not this page's art for a name.
+  const said = String(r.shape ?? "").replace(/^"|"$/g, "").trim().toLowerCase();
+  if (r.y !== undefined && (said === "" || PLAIN_SHAPES.includes(said)) && !r.door_to) {
+    g.position.y -= num(r.height, 1) * size / 2;
+  }
+  g.rotation.y = THREE.MathUtils.degToRad(num(r.turn, 0));   // degrees round the up axis, as Godot and the browser
+  g.visible = r.visible === undefined || truthy(r.visible);
+  g.add(label(String(r.label ?? name).replace(/^"|"$/g, ""), new THREE.Box3().setFromObject(g).max.y - g.position.y + 0.45));
+  return g;
+}
+
+function label(text, y) {
+  const c = document.createElement("canvas");
+  const ctx = c.getContext("2d");
+  ctx.font = "bold 44px system-ui, sans-serif";
+  c.width = Math.ceil(ctx.measureText(text).width) + 28;
+  c.height = 64;
+  ctx.font = "bold 44px system-ui, sans-serif";
+  ctx.fillStyle = "rgba(20,28,40,.65)";
+  ctx.beginPath();
+  ctx.roundRect(0, 0, c.width, c.height, 16);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, 14, 34);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false }));
+  s.scale.set(c.width / 140, c.height / 140, 1);
+  s.position.y = y;
+  return s;
+}
+
+const drawn = new Map();
+function redraw(name) {
+  const old = drawn.get(name);
+  if (old) {
+    scene.remove(old);
+    old.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+    drawn.delete(name);
+  }
+  if (room.objects[name]) {
+    const g = draw(name, room.objects[name]);
+    scene.add(g);
+    drawn.set(name, g);
+  }
+}
+const redrawAll = () => { for (const n of new Set([...drawn.keys(), ...Object.keys(room.objects)])) redraw(n); };
+
+// ---- talking to it ----
+const log = document.getElementById("log");
+function tell(text, cls = "") {
+  const d = document.createElement("div");
+  d.textContent = text;
+  d.className = cls;
+  log.append(d);
+  while (log.children.length > 40) log.firstChild.remove();
+  log.scrollTop = log.scrollHeight;
+}
+
+function send(text) {
+  text = text.trim();
+  if (!text) return { ok: false };
+  tell(text, "you");
+  const answer = rules.translate(text, room.objects);
+  if (answer.refuse) {
+    tell(answer.refuse + " Try: make 3 trees, make the hut red, move the lamp to 2 3, look.", "no");
+    return { ok: false, error: answer.refuse };
+  }
+  if (answer.rule !== "rosh") tell(answer.rosh.join("\n"), "rosh");
+  const r = room.runLive(answer.rosh.join("\n"));
+  if (!r.ok) {
+    tell(r.error, "no");
+    return r;
+  }
+  for (const n of [...Object.keys(r.created), ...Object.keys(r.updated), ...r.deleted]) redraw(n);
+  for (const w of [...r.said, ...r.notes]) tell(w);
+  localStorage.setItem(SAVE, room.roomCode());
+  return r;
+}
+
+function start(fresh) {
+  room = RoshLocal.withRules(language);
+  const saved = fresh ? null : localStorage.getItem(SAVE);
+  if (saved) {
+    const problems = room.startSaved(saved);
+    tell("Your room from last time, kept in this browser." + (problems.length ? ` ${problems.length} line(s) didn't load: ${problems[0]}` : ""));
+  } else {
+    room.run(SEED);
+    localStorage.removeItem(SAVE);
+    tell("A hut and a lamp. Try: make 3 trees · light the lamp · make a blue ball called moon · make a box called tower · make the tower 3 tall");
+  }
+  redrawAll();
+}
+
+const input = document.getElementById("say");
+const said = [];
+let back = 0;
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    said.push(input.value);
+    back = said.length;
+    send(input.value);
+    input.value = "";
+  } else if (e.key === "ArrowUp" && back > 0) input.value = said[--back];
+  else if (e.key === "ArrowDown" && back < said.length) input.value = said[++back] ?? "";
+});
+document.getElementById("reset").onclick = () => start(true);
+
+renderer.setAnimationLoop(() => {
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+// ?selftest: plays a demo and writes the verdict into the page title (for headless checks).
+const params = new URLSearchParams(location.search);
+start(params.has("selftest") || params.has("fresh"));
+if (params.has("selftest") || params.has("demo")) {
+  const lines = ["make 3 trees", "make the hut red", "light the lamp", "make a blue ball called moon", "move the moon to 0 4",
+    "make a grey box called tower", "make the tower 3 tall", "move the tower to 3 3", "make a campfire", "move the campfire to -2 3", "make a rock", "look", "flurb the wibble"];
+  const results = lines.map(send);
+  const o = room.objects;
+  const fails = [];
+  if (!["tree", "tree-1", "tree-2"].every((n) => drawn.has(n))) fails.push("three trees not drawn");
+  if (o.hut.color !== "red") fails.push("hut not red");
+  if (!truthy(o.lamp.lit)) fails.push("lamp not lit");
+  if (!(o.moon?.shape === "sphere" && o.moon?.z === 4)) fails.push("moon wrong");
+  if (o.tower?.height !== 3) fails.push("tower not 3 tall");
+  if (!log.textContent.includes("Here: ")) fails.push("look said nothing");
+  if (results.at(-1).ok) fails.push("nonsense accepted");
+  if (!localStorage.getItem(SAVE)?.includes("create object moon")) fails.push("not saved");
+  const again = RoshLocal.withRules(language);
+  if (again.startSaved(localStorage.getItem(SAVE)).length || Object.keys(again.objects).length !== Object.keys(o).length) fails.push("save doesn't reload");
+  document.title = fails.length ? "SELFTEST FAIL: " + fails.join("; ") : `SELFTEST PASS: ${drawn.size} things drawn, saved, reloaded`;
+}
+</script>
+</body>
+</html>

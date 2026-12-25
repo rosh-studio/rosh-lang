@@ -2,8 +2,8 @@
 
 This is the canonical copy's test. The rules live in
 `rosh_lang/core/access.py` and are copied byte-for-byte into
-`rosh-portal/rosh_lang/core/access.py` and `rosh-world/server/access.py`,
-with CI diffing all three.
+`rosh-portal/rosh_lang/core/access.py`, with CI diffing the two
+(rosh-world's third copy was retired on 12 Nov 2026).
 
 They were extracted because both servers had independently written the same
 sha256 line and their own Bearer parsing, and because two parity bugs turned

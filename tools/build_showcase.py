@@ -327,7 +327,7 @@ def _build_page(cards_html: str) -> str:
   <div class="demos">
 {cards_html}
   </div>
-  <footer>&copy; Rosh Studio 2026 &mdash; rosh.cloud</footer>
+  <footer>&copy; Roger Dubar 2026 &mdash; rosh.cloud</footer>
 </body>
 </html>"""
 

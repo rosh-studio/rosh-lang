@@ -1,0 +1,396 @@
+{
+ "format": "rosh.resize.cases/1",
+ "spec": "rosh.resize/1",
+ "about": "Shared cases for resize.json: read(spec, said) must give exactly `expect` (null: not a resize sentence), and factor(spec, phrase) the same for a size phrase alone. Factors compare exactly as JSON numbers. Written before the code, 9 Dec 2026. A sentence whose amount doesn't read still resizes: its last word is the phrase and the rest is the thing ('make the cat 0 times bigger' is about 'cat 0 times'), which the room then doesn't have.",
+ "reads": [
+  {
+   "said": "make the cat bigger",
+   "expect": {
+    "thing": "cat",
+    "factor": 1.5
+   }
+  },
+  {
+   "said": "make a cat bigger",
+   "expect": {
+    "thing": "cat",
+    "factor": 1.5
+   }
+  },
+  {
+   "said": "Make the cat bigger!",
+   "expect": {
+    "thing": "cat",
+    "factor": 1.5
+   }
+  },
+  {
+   "said": "make the cat larger",
+   "expect": {
+    "thing": "cat",
+    "factor": 1.5
+   }
+  },
+  {
+   "said": "make the cat taller",
+   "expect": {
+    "thing": "cat",
+    "factor": 1.5
+   }
+  },
+  {
+   "said": "make the cat smaller",
+   "expect": {
+    "thing": "cat",
+    "factor": 0.6666666666666666
+   }
+  },
+  {
+   "said": "make the cat tinier",
+   "expect": {
+    "thing": "cat",
+    "factor": 0.6666666666666666
+   }
+  },
+  {
+   "said": "make the cat much bigger",
+   "expect": {
+    "thing": "cat",
+    "factor": 2.5
+   }
+  },
+  {
+   "said": "make the cat much smaller",
+   "expect": {
+    "thing": "cat",
+    "factor": 0.4
+   }
+  },
+  {
+   "said": "make the cat a lot bigger",
+   "expect": {
+    "thing": "cat",
+    "factor": 2.5
+   }
+  },
+  {
+   "said": "make the cat slightly bigger",
+   "expect": {
+    "thing": "cat",
+    "factor": 1.2
+   }
+  },
+  {
+   "said": "make the cat a bit smaller",
+   "expect": {
+    "thing": "cat",
+    "factor": 0.8
+   }
+  },
+  {
+   "said": "make the cat a little bit bigger",
+   "expect": {
+    "thing": "cat",
+    "factor": 1.2
+   }
+  },
+  {
+   "said": "make the cat twice as big",
+   "expect": {
+    "thing": "cat",
+    "factor": 2
+   }
+  },
+  {
+   "said": "make the cat twice the size",
+   "expect": {
+    "thing": "cat",
+    "factor": 2
+   }
+  },
+  {
+   "said": "make the cat double",
+   "expect": {
+    "thing": "cat",
+    "factor": 2
+   }
+  },
+  {
+   "said": "make the cat double the size",
+   "expect": {
+    "thing": "cat",
+    "factor": 2
+   }
+  },
+  {
+   "said": "make the cat half the size",
+   "expect": {
+    "thing": "cat",
+    "factor": 0.5
+   }
+  },
+  {
+   "said": "make the cat half as big",
+   "expect": {
+    "thing": "cat",
+    "factor": 0.5
+   }
+  },
+  {
+   "said": "make a dragon 3 times bigger",
+   "expect": {
+    "thing": "dragon",
+    "factor": 3
+   }
+  },
+  {
+   "said": "make the dragon 2.5 times as big",
+   "expect": {
+    "thing": "dragon",
+    "factor": 2.5
+   }
+  },
+  {
+   "said": "make the dragon three times the size",
+   "expect": {
+    "thing": "dragon",
+    "factor": 3
+   }
+  },
+  {
+   "said": "make the dragon 3 x bigger",
+   "expect": {
+    "thing": "dragon",
+    "factor": 3
+   }
+  },
+  {
+   "said": "make the dragon 4 times smaller",
+   "expect": {
+    "thing": "dragon",
+    "factor": 0.25
+   }
+  },
+  {
+   "said": "make the dragon a hundred times bigger",
+   "expect": {
+    "thing": "dragon",
+    "factor": 100
+   }
+  },
+  {
+   "said": "resize the big red box bigger",
+   "expect": {
+    "thing": "big red box",
+    "factor": 1.5
+   }
+  },
+  {
+   "said": "scale my pine tree much larger",
+   "expect": {
+    "thing": "pine tree",
+    "factor": 2.5
+   }
+  },
+  {
+   "said": "make tree_one and tree_two smaller",
+   "expect": {
+    "thing": "tree_one and tree_two",
+    "factor": 0.6666666666666666
+   }
+  },
+  {
+   "said": "make all cubes bigger",
+   "expect": {
+    "thing": "all cubes",
+    "factor": 1.5
+   }
+  },
+  {
+   "said": "make Sunny twice as big.",
+   "expect": {
+    "thing": "sunny",
+    "factor": 2
+   }
+  },
+  {
+   "said": "grow the cat",
+   "expect": {
+    "thing": "cat",
+    "factor": 1.5
+   }
+  },
+  {
+   "said": "grow the cat a lot",
+   "expect": {
+    "thing": "cat",
+    "factor": 2.5
+   }
+  },
+  {
+   "said": "shrink the cat a bit",
+   "expect": {
+    "thing": "cat",
+    "factor": 0.8
+   }
+  },
+  {
+   "said": "shrink cat",
+   "expect": {
+    "thing": "cat",
+    "factor": 0.6666666666666666
+   }
+  },
+  {
+   "said": "double the cat",
+   "expect": {
+    "thing": "cat",
+    "factor": 2
+   }
+  },
+  {
+   "said": "halve the dragon",
+   "expect": {
+    "thing": "dragon",
+    "factor": 0.5
+   }
+  },
+  {
+   "said": "enlarge the pine tree slightly",
+   "expect": {
+    "thing": "pine tree",
+    "factor": 1.2
+   }
+  },
+  {
+   "said": "make it bigger",
+   "expect": {
+    "thing": "it",
+    "factor": 1.5
+   }
+  },
+  {
+   "said": "make the cat",
+   "expect": null
+  },
+  {
+   "said": "make a big cat",
+   "expect": null
+  },
+  {
+   "said": "make the cat red",
+   "expect": null
+  },
+  {
+   "said": "make the cat bigger and red",
+   "expect": null
+  },
+  {
+   "said": "make bigger",
+   "expect": null
+  },
+  {
+   "said": "make the bigger",
+   "expect": null
+  },
+  {
+   "said": "make the cat 0 times bigger",
+   "expect": {
+    "thing": "cat 0 times",
+    "factor": 1.5
+   }
+  },
+  {
+   "said": "make the cat twice",
+   "expect": null
+  },
+  {
+   "said": "make the cat half",
+   "expect": null
+  },
+  {
+   "said": "make the cat three bigger",
+   "expect": {
+    "thing": "cat three",
+    "factor": 1.5
+   }
+  },
+  {
+   "said": "create a cat bigger",
+   "expect": null
+  },
+  {
+   "said": "grow",
+   "expect": null
+  },
+  {
+   "said": "grow the",
+   "expect": null
+  },
+  {
+   "said": "make the cat -2 times bigger",
+   "expect": {
+    "thing": "cat -2 times",
+    "factor": 1.5
+   }
+  },
+  {
+   "said": "",
+   "expect": null
+  }
+ ],
+ "factors": [
+  {
+   "phrase": "bigger",
+   "expect": 1.5
+  },
+  {
+   "phrase": "much bigger",
+   "expect": 2.5
+  },
+  {
+   "phrase": "a bit smaller",
+   "expect": 0.8
+  },
+  {
+   "phrase": "twice as tall",
+   "expect": 2
+  },
+  {
+   "phrase": "double",
+   "expect": 2
+  },
+  {
+   "phrase": "half the size",
+   "expect": 0.5
+  },
+  {
+   "phrase": "3 times bigger",
+   "expect": 3
+  },
+  {
+   "phrase": "10 times smaller",
+   "expect": 0.1
+  },
+  {
+   "phrase": "two times as wide",
+   "expect": 2
+  },
+  {
+   "phrase": "bigger and red",
+   "expect": null
+  },
+  {
+   "phrase": "red",
+   "expect": null
+  },
+  {
+   "phrase": "big",
+   "expect": null
+  },
+  {
+   "phrase": "",
+   "expect": null
+  }
+ ]
+}

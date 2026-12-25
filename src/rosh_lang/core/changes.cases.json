@@ -1,0 +1,192 @@
+{
+ "format": "rosh.changes.cases/1",
+ "about": "Shared cases for changes.json: each implementation must give `expect` for `said`, with `colours` as the words that are colours.",
+ "colours": [
+  "red",
+  "blue",
+  "green",
+  "orange",
+  "gold",
+  "purple",
+  "pink",
+  "white",
+  "black",
+  "yellow"
+ ],
+ "reads": [
+  {
+   "said": "make the dragon big and red",
+   "expect": {
+    "thing": "dragon",
+    "changes": [
+     "big",
+     "red"
+    ],
+    "left_out": []
+   }
+  },
+  {
+   "said": "Make the dragon big and red!",
+   "expect": {
+    "thing": "dragon",
+    "changes": [
+     "big",
+     "red"
+    ],
+    "left_out": []
+   }
+  },
+  {
+   "said": "make the pool orange and flat and really big",
+   "expect": {
+    "thing": "pool",
+    "changes": [
+     "orange",
+     "huge"
+    ],
+    "left_out": [
+     "flat"
+    ]
+   }
+  },
+  {
+   "said": "make the pool orange, flat and very small.",
+   "expect": {
+    "thing": "pool",
+    "changes": [
+     "orange",
+     "tiny"
+    ],
+    "left_out": [
+     "flat"
+    ]
+   }
+  },
+  {
+   "said": "paint the red box blue and big",
+   "expect": {
+    "thing": "red box",
+    "changes": [
+     "blue",
+     "big"
+    ],
+    "left_out": []
+   }
+  },
+  {
+   "said": "make pool dark blue and bigger",
+   "expect": {
+    "thing": "pool",
+    "changes": [
+     "dark blue",
+     "bigger"
+    ],
+    "left_out": []
+   }
+  },
+  {
+   "said": "make the pool light blue but small",
+   "expect": {
+    "thing": "pool",
+    "changes": [
+     "light blue",
+     "small"
+    ],
+    "left_out": []
+   }
+  },
+  {
+   "said": "make my cat much bigger and gold",
+   "expect": {
+    "thing": "cat",
+    "changes": [
+     "much bigger",
+     "gold"
+    ],
+    "left_out": []
+   }
+  },
+  {
+   "said": "turn the pine tree purple and tall",
+   "expect": {
+    "thing": "pine tree",
+    "changes": [
+     "purple",
+     "tall"
+    ],
+    "left_out": []
+   }
+  },
+  {
+   "said": "make it big and red",
+   "expect": {
+    "thing": "it",
+    "changes": [
+     "big",
+     "red"
+    ],
+    "left_out": []
+   }
+  },
+  {
+   "said": "make the pool orange",
+   "expect": null
+  },
+  {
+   "said": "make the pool really big",
+   "expect": null
+  },
+  {
+   "said": "make the pool red and the dragon blue",
+   "expect": null
+  },
+  {
+   "said": "make the pool and the dragon red",
+   "expect": null
+  },
+  {
+   "said": "make the pool red and add a sign",
+   "expect": null
+  },
+  {
+   "said": "make the pool red and it blue",
+   "expect": null
+  },
+  {
+   "said": "make the pool red and spin it",
+   "expect": null
+  },
+  {
+   "said": "make a pool and a dragon",
+   "expect": null
+  },
+  {
+   "said": "make the room dusk and cosy",
+   "expect": null
+  },
+  {
+   "said": "make the room red and big",
+   "expect": null
+  },
+  {
+   "said": "make everything big and red",
+   "expect": null
+  },
+  {
+   "said": "add a pool and a dragon",
+   "expect": null
+  },
+  {
+   "said": "make the cat say hello and goodbye",
+   "expect": null
+  },
+  {
+   "said": "make the pool red and put it on the box",
+   "expect": null
+  },
+  {
+   "said": "",
+   "expect": null
+  }
+ ]
+}

@@ -1,17 +1,13 @@
 """Access rules shared by every Rosh server. One rule, one implementation.
 
-**This file is the canonical copy. Two byte-identical copies exist:**
+**This file is the canonical copy. One byte-identical copy exists:**
 
     rosh-portal/rosh_lang/core/access.py
-    rosh-world/server/access.py
 
-CI's `repository-contracts` job diffs all three on every push. Change this
-one, copy it to the other two, or the build fails and says so.
-
-It is copied as source rather than delivered through rosh-world's vendored
-wheel on purpose: that wheel silently lagged the source by ten versions
-between July and September 2026, and nothing warned. A delivery channel that
-has already drifted once is not where security rules should live.
+CI's `repository-contracts` job diffs them on every push. Change this one,
+copy it there, or the build fails and says so. (rosh-world kept a third copy,
+as source rather than through its vendored wheel, which had silently lagged
+the source by ten versions; it was retired on 12 Nov 2026, see _archive/.)
 
 Why share these particular rules and not others: every bug worth fixing here
 so far has been a **parity** bug — one rule living in two heads.

@@ -1,0 +1,44 @@
+{
+  "format": "rosh.actions/1",
+  "about": "The standard actions on a thing, and when each applies (P-066, 5 Dec 2026). Data only: each language implements actions_for(spec, snapshot) over it, and actions.cases.json checks they agree. Conditions read facts only, never rule bodies: rosh-lang writes `takes` and `accepts` from a room's plain rules when it is saved (actions.py, derived_facts). `sends` is how the action reads as Rosh, for the console and the transcript; the server builds and checks the real line itself. A menu is this spec plus any number of layers (an implementation, the room, the thing, more later), farthest first, each {\"actions\": {standard play action: {\"label\": text} or null}, \"custom\": {own action: {\"label\": text} or null}}. The nearer layer wins and null blocks. No layer touches build actions or any action's conditions. Custom actions have their own namespace, never a standard or `reserved` name, so a later standard action can't swallow one. Labels: runs of `whitespace` become one space, then cut to label_max characters (code points).",
+  "name_pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+  "label_max": 48,
+  "input_max": 40,
+  "whitespace": "[\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+",
+  "layer_facts": {"actions": "action_{action}", "custom": "custom_{action}"},
+  "custom_name_pattern": "^[a-z][a-z_]{0,23}$",
+  "custom": {"order": 60, "when": ["not:carried"], "sends": "{action} {thing}", "event": "action_{action}"},
+  "reserved": ["action", "add", "after", "animate", "answer", "background", "block", "carry", "click", "clear", "connect", "create", "define",
+               "delete", "destroy", "do", "drop", "else", "end", "event", "export", "for", "forget", "get", "give", "go",
+               "help", "hide", "hint", "if", "inventory", "lock", "look", "make", "move", "on", "open", "play", "print",
+               "remove", "repeat", "reset", "say", "send", "set", "show", "sound", "sprite", "take", "undo", "unlock",
+               "use", "when"],
+  "room_defaults": {"build_actions": true},
+  "menu_when": ["not:hidden"],
+  "groups": {
+    "play": {"when": ["not:has:scenery"]},
+    "build": {"when": ["room:build_actions", "not:carried"]}
+  },
+  "actions": {
+    "look":   {"order": 10,  "when": [],                                             "sends": "look at {thing}"},
+    "take":   {"order": 20,  "when": ["has:takes", "not:carried"],                   "sends": "take {thing}"},
+    "open":   {"order": 20,  "when": ["has:fires_click", "not:has:takes", "not:carried"], "unless": ["answer", "use"],
+               "sends": "open {thing}"},
+    "answer": {"order": 30,  "when": ["has:has_answer", "not:has:solved"], "input": "text", "sends": "answer {input} on {thing}"},
+    "use":    {"order": 40,  "for_each": "carried", "when": ["accepts:{item}", "not:has:solved", "not:carried"],
+               "sends": "use {item} on {thing}"},
+    "go":     {"order": 50,  "when": ["has:door_to"],                                "sends": "go {thing}"},
+    "hint":   {"order": 90,  "when": ["has:hint", "not:has:solved", "not:carried"],   "sends": "hint {thing}"},
+    "move":   {"order": 100, "group": "build", "when": ["may:change_room_things", "not:has:fixed"], "sends": "move {thing}"},
+    "colour": {"order": 110, "group": "build", "when": ["may:change_room_things"], "input": "colour",
+               "sends": "set {thing}.color to {input}"},
+    "remove": {"order": 120, "group": "build", "when": ["may:remove_room_things"],   "sends": "remove {thing}"}
+  },
+  "labels": {
+    "en": {
+      "look": "Look", "take": "Take", "open": "Open", "answer": "Enter code", "use": "Use {item}",
+      "go": "Go through", "hint": "Hint", "move": "Move", "colour": "Colour", "remove": "Remove"
+    }
+  },
+  "conditions": ["has:<fact>", "not:<condition>", "hidden", "carried", "accepts:{item}", "may:<rule action>", "room:<setting>"]
+}

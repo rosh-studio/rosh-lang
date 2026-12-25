@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import http.server
 import io
-import json
 import re
 import socketserver
 import webbrowser
@@ -37,10 +36,10 @@ from rosh_lang.core.model import (
 from rosh_lang.core.runtime import Runtime
 from rosh_lang.media.sounds import generate_sound_params
 from rosh_lang.media.sprites import generate_sprite
-from rosh_lang.targets._js_codegen import compile_programme
+from rosh_lang.targets._js_codegen import compile_programme, _json_for_inline_script
 from rosh_lang.targets._js_runtime import JS_RUNTIME, JS_TOUCH_CONTROLS
 
-COPYRIGHT = f"(c) Rosh Studio 2026 — rosh.cloud"
+COPYRIGHT = f"(c) Roger Dubar 2026 — rosh.cloud"
 
 _VISUAL_PROPS = {"x", "y", "width", "height", "color", "label", "sprite"}
 
@@ -447,32 +446,6 @@ def _is_safe_style_url(value: str) -> bool:
     return False
 
 
-def _json_for_inline_script(obj) -> str:
-    """json.dumps(), but safe to embed literally inside an HTML
-    <script>...</script> block — which is how every place in this file
-    that calls it uses the result.
-
-    Plain json.dumps() escapes what's needed for valid JS-string syntax
-    (quotes, backslashes, control characters) but nothing more. That's
-    NOT the same as "safe to embed in an HTML document": the HTML parser
-    runs before the JS parser and has no concept of JS string literals,
-    so a literal "</script>" anywhere in the JSON text — even one that's
-    a perfectly well-formed, harmless JS string as far as the JS engine
-    is concerned — closes the enclosing <script> tag right there, and
-    everything after it becomes real, parsed HTML. Confirmed exploitable
-    directly: a sprite URL containing "</script><input autofocus
-    onfocus=alert(1)>" survived a plain json.dumps() call intact and
-    produced a live, firing <input> element in the compiled page.
-
-    The fix — escaping every literal "<" as its JSON/JS unicode escape
-    equivalent — is the standard one for this exact problem (Django's
-    `json_script` template filter does the same thing). It can never
-    change the JSON's meaning (a bare "<" is never syntactically
-    significant in JSON), and it closes the door on any tag-opening
-    sequence ("<script", "<style", "<img", ...), not just the one
-    "</script>" payload that happened to be demonstrated.
-    """
-    return json.dumps(obj, separators=(",", ":")).replace("<", "\\u003c")
 
 
 def _sanitize_background(value: str) -> str:

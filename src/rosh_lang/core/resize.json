@@ -1,0 +1,158 @@
+{
+  "format": "rosh.resize/1",
+  "about": "How a plain sentence asks to change a thing's size by a factor: 'make the cat bigger', 'make the cat 3 times as big', 'grow the cat a lot', 'halve the dragon'. Data only: each implementation reads a sentence over these tables, and resize.cases.json checks they agree. Reading: lower-case; drop trailing characters in end_marks; split on whitespace. A sentence is either (a) a word in `verbs`, an optional `articles` word, the thing's words, then a size phrase that runs to the end; or (b) a word in `acts`, an optional article, the thing's words, then optionally a `degrees` phrase that runs to the end (the LONGEST degree ending wins, so the thing keeps no degree words). In (a) the size phrase is the LONGEST ending that reads as one, and the thing must keep at least one word. A size phrase is: a word in `grow` or `shrink`; or a `degrees` phrase then a grow or shrink word; or an amount, then `times` (needed after a number or number word, optional after a `multipliers` word), then a tail. An amount is a number in digits (decimal point allowed, above 0), a key of `number_words`, or a key of `multipliers`. Tails: a grow word (factor = amount); a shrink word (factor = 1 / amount); `as` and any one word (factor = amount); 'the size' (factor = amount); or nothing, only after a multipliers word whose `alone` is true. Factors: a grow or shrink word alone gives `factor.grow` or `factor.shrink`; after a degree, that degree's grow or shrink value; an act gives its own value, or with a degree the degree's value for the act's direction. The result is {thing: the thing's words joined by one space, as said (articles dropped), factor: number} or nothing. The thing is only words: which thing in the room it means is the reader's caller's to decide, and a thing the room doesn't have is refused as not found, never made (Roger, 9 Dec 2026).",
+  "end_marks": ".!?",
+  "verbs": [
+    "make",
+    "resize",
+    "scale",
+    "get",
+    "turn"
+  ],
+  "articles": [
+    "the",
+    "a",
+    "an",
+    "my",
+    "this",
+    "that"
+  ],
+  "grow": [
+    "bigger",
+    "larger",
+    "taller",
+    "wider",
+    "longer",
+    "higher",
+    "huger"
+  ],
+  "shrink": [
+    "smaller",
+    "tinier",
+    "shorter",
+    "narrower",
+    "littler",
+    "thinner"
+  ],
+  "factor": {
+    "grow": 1.5,
+    "shrink": 0.6666666666666666
+  },
+  "degrees": {
+    "much": {
+      "grow": 2.5,
+      "shrink": 0.4
+    },
+    "a lot": {
+      "grow": 2.5,
+      "shrink": 0.4
+    },
+    "lots": {
+      "grow": 2.5,
+      "shrink": 0.4
+    },
+    "way": {
+      "grow": 2.5,
+      "shrink": 0.4
+    },
+    "far": {
+      "grow": 2.5,
+      "shrink": 0.4
+    },
+    "slightly": {
+      "grow": 1.2,
+      "shrink": 0.8
+    },
+    "a bit": {
+      "grow": 1.2,
+      "shrink": 0.8
+    },
+    "a little": {
+      "grow": 1.2,
+      "shrink": 0.8
+    },
+    "a little bit": {
+      "grow": 1.2,
+      "shrink": 0.8
+    },
+    "a tiny bit": {
+      "grow": 1.2,
+      "shrink": 0.8
+    }
+  },
+  "acts": {
+    "grow": {
+      "direction": "grow",
+      "factor": 1.5
+    },
+    "enlarge": {
+      "direction": "grow",
+      "factor": 1.5
+    },
+    "shrink": {
+      "direction": "shrink",
+      "factor": 0.6666666666666666
+    },
+    "double": {
+      "direction": "grow",
+      "factor": 2
+    },
+    "triple": {
+      "direction": "grow",
+      "factor": 3
+    },
+    "halve": {
+      "direction": "shrink",
+      "factor": 0.5
+    }
+  },
+  "times": [
+    "times",
+    "x"
+  ],
+  "multipliers": {
+    "twice": {
+      "value": 2,
+      "alone": false
+    },
+    "double": {
+      "value": 2,
+      "alone": true
+    },
+    "triple": {
+      "value": 3,
+      "alone": true
+    },
+    "thrice": {
+      "value": 3,
+      "alone": false
+    },
+    "quadruple": {
+      "value": 4,
+      "alone": true
+    },
+    "half": {
+      "value": 0.5,
+      "alone": false
+    }
+  },
+  "the_size": [
+    "the",
+    "size"
+  ],
+  "as": "as",
+  "number_words": {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "a hundred": 100,
+    "a thousand": 1000
+  }
+}

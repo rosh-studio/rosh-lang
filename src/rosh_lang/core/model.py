@@ -23,6 +23,9 @@ class PrintStatement:
 
     text: str
     line: int = 0
+    # Unquoted text. `print score` prints score's value when score is a
+    # name that holds one; other bare words print as written (1 Dec).
+    bare: bool = False
 
 
 @dataclass
@@ -43,6 +46,9 @@ class SetStatement:
     target: str
     value: str  # raw — may be literal or arithmetic expression
     line: int = 0
+    # Written with a space for the dot (`set big box to 1`): the runtime
+    # decides between big.box and big_box from what's in the room.
+    spaced: bool = False
 
 
 @dataclass
@@ -67,6 +73,14 @@ class GetStatement:
 
     target: str
     into: str = ""
+    line: int = 0
+
+
+@dataclass
+class CarryStatement:
+    """Put a room thing in the rule caller's pocket (P-059)."""
+
+    name: str
     line: int = 0
 
 
@@ -346,6 +360,7 @@ Statement = (
     | EndStatement
     | GetStatement
     | SayStatement
+    | CarryStatement
     | SendStatement
     | EventStatement
     | OnStatement

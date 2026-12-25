@@ -1,0 +1,54 @@
+{
+  "format": "rosh.save/1",
+  "status": "draft, 12 Dec 2026 (P-067): may change until Roger accepts it",
+  "about": "How a game amended through Rosh is played back with no console, no server and no English. Data only: every implementation loads a save over these tables and save.cases.json checks they agree. Two documents. (1) The game's ADOPTED list (format `adopted_format`): {game: text, version: whole number 0..version_max, things: {name: [property, ...]}, properties: {name: rule}}. A game's own rule is exactly {type: number, min, max} (finite numbers, min <= max), {type: text, max_length} (a whole number 0..10000) or {type: yesno}: no other keys, and no patterns (those are the core's own, fixed here, so every engine reads them alike). `things` names what may be changed and which properties of each; a property is a core one (below) or one in the list's own `properties` (a game's own, like `lit`); a list that names a property neither defines, redefines a core one, or gives a rule not of those shapes, is itself refused with `bad_adopted`. (2) The SAVE: {format: this format, game: text, game_version: whole number, things: {name: {property: value}}, record: [optional list]}. `things` holds only what differs from the game as shipped. `record` (who, when, the words, the statement) is for people and tools; loading never reads it beyond checking it is a list. LOADING is all or nothing: every problem is found and listed, and if there is any, nothing is set. Problems are `code target` strings, sorted, no repeats: `not_a_save` (target empty, or a thing whose value is not an object) when the save isn't an object of this format with a text game, a whole-number game_version 0..version_max, an object `things` and, if present, a list `record`; `wrong_game` (empty) when the games differ; `newer_game` (empty) when game_version is above the list's version; `not_adopted <thing>`; `not_allowed <thing>.<property>` for a property that thing doesn't declare; `wrong_type <thing>.<property>`; `out_of_bounds <thing>.<property>`. Types: `number` is a JSON number that is not true/false and is finite as a double (a whole number too big for one counts as not finite; one that fits is read as the nearest double), within min..max inclusive; `text` is a string of at most `max_length` characters that, when `pattern` is given, matches one of the patterns whole (a value that isn't a string is wrong_type; a string too long or not matching is out_of_bounds); `yesno` is exactly the string \"yes\" or \"no\" (anything else is wrong_type). A save with no problems gives `set`: every [thing, property, value], sorted by thing then property (plain character order), value exactly as saved. Names compare exactly. Nothing in a save runs: it can only set declared properties to values within bounds.",
+  "adopted_format": "rosh.adopted/1",
+  "version_max": 1000000,
+  "core": {
+    "x": {
+      "type": "number",
+      "min": -100000,
+      "max": 100000
+    },
+    "y": {
+      "type": "number",
+      "min": -100000,
+      "max": 100000
+    },
+    "z": {
+      "type": "number",
+      "min": -100000,
+      "max": 100000
+    },
+    "turn": {
+      "type": "number",
+      "min": -36000,
+      "max": 36000
+    },
+    "size": {
+      "type": "number",
+      "min": 0.01,
+      "max": 1000
+    },
+    "color": {
+      "type": "text",
+      "max_length": 30,
+      "pattern": [
+        "#[0-9a-f]{6}",
+        "[a-z]+( [a-z]+)*"
+      ]
+    },
+    "visible": {
+      "type": "yesno"
+    },
+    "label": {
+      "type": "text",
+      "max_length": 200
+    }
+  },
+  "types": [
+    "number",
+    "text",
+    "yesno"
+  ]
+}

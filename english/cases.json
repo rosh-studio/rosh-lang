@@ -1,0 +1,355 @@
+{
+ "version": "0.1-draft",
+ "note": "Plain English cases: a sentence in a room, and the Rosh it means, or a refusal. Each case runs in `room` (default below) with rules.json, plus the game's rules when `game` is named. DRAFT: proposed, not yet part of the definition; the maintainer accepts or changes each.",
+ "room": {
+  "hut": {
+   "x": -5,
+   "z": -4,
+   "label": "hut"
+  },
+  "plank": {
+   "x": 2,
+   "z": 3,
+   "size": 1.5,
+   "width": 2
+  },
+  "tree": {
+   "x": 0,
+   "z": 0
+  },
+  "beacon": {
+   "x": 20.5,
+   "z": -1,
+   "lit": "no"
+  }
+ },
+ "games": {
+  "rosh-isle": "../../rosh-godot/game/rules.json"
+ },
+ "cases": [
+  {
+   "id": "again-makes-another",
+   "say": "make a tree",
+   "expect": [
+    "create object tree-1"
+   ],
+   "note": "4 Dec: a second 'make a tree' did nothing and said nothing"
+  },
+  {
+   "id": "called-keeps-kind",
+   "say": "make a tree called oak",
+   "expect": [
+    "create object oak",
+    "set oak.kind to tree"
+   ],
+   "note": "4 Dec: the 'tree' was dropped. `kind` is a proposed property"
+  },
+  {
+   "id": "count",
+   "say": "make 3 trees",
+   "expect": [
+    "create object tree-1",
+    "create object tree-2",
+    "create object tree-3"
+   ],
+   "note": "4 Dec: one object called 'trees'"
+  },
+  {
+   "id": "count-words",
+   "say": "make three rocks",
+   "expect": [
+    "create object rock",
+    "create object rock-1",
+    "create object rock-2"
+   ]
+  },
+  {
+   "id": "longer",
+   "say": "make the plank longer",
+   "expect": [
+    "set plank.width to 3"
+   ],
+   "note": "4 Dec: created an object called 'longer'"
+  },
+  {
+   "id": "wider-default",
+   "say": "make the plank wider",
+   "expect": [
+    "set plank.depth to 1.5"
+   ],
+   "note": "a property not set yet counts as 1"
+  },
+  {
+   "id": "taller",
+   "say": "make the hut taller",
+   "expect": [
+    "set hut.height to 1.5"
+   ]
+  },
+  {
+   "id": "move-to",
+   "say": "move the plank to 3 0 2",
+   "expect": [
+    "set plank.x to 3",
+    "set plank.y to 0",
+    "set plank.z to 2"
+   ]
+  },
+  {
+   "id": "move-to-2",
+   "say": "move the plank to 6 -2",
+   "expect": [
+    "set plank.x to 6",
+    "set plank.z to -2"
+   ]
+  },
+  {
+   "id": "move-steps",
+   "say": "move the plank 2 east",
+   "expect": [
+    "set plank.x to 4"
+   ]
+  },
+  {
+   "id": "turn",
+   "say": "turn the plank 90",
+   "expect": [
+    "set plank.turn to 90"
+   ]
+  },
+  {
+   "id": "turn-degrees",
+   "say": "turn the plank 45 degrees",
+   "expect": [
+    "set plank.turn to 45"
+   ]
+  },
+  {
+   "id": "hide",
+   "say": "hide the hut",
+   "expect": [
+    "set hut.visible to no"
+   ]
+  },
+  {
+   "id": "show",
+   "say": "show the hut",
+   "expect": [
+    "set hut.visible to yes"
+   ]
+  },
+  {
+   "id": "shade",
+   "say": "make the hut dark red",
+   "expect": [
+    "set hut.color to darkred"
+   ],
+   "note": "4 Dec: refused as 'hut dark' not found"
+  },
+  {
+   "id": "colour",
+   "say": "make the hut red",
+   "expect": [
+    "set hut.color to red"
+   ]
+  },
+  {
+   "id": "bigger",
+   "say": "make the plank bigger",
+   "expect": [
+    "set plank.size to 1.88"
+   ],
+   "note": "1.5 x 1.25 = 1.875, written to two places"
+  },
+  {
+   "id": "smaller-unset",
+   "say": "make the hut smaller",
+   "expect": [
+    "set hut.size to 0.8"
+   ]
+  },
+  {
+   "id": "move-step",
+   "say": "move plank right",
+   "expect": [
+    "set plank.x to 3"
+   ]
+  },
+  {
+   "id": "move-up",
+   "say": "move the hut up",
+   "expect": [
+    "set hut.y to 1"
+   ]
+  },
+  {
+   "id": "make-word",
+   "say": "make a lamp",
+   "expect": [
+    "create object lamp"
+   ]
+  },
+  {
+   "id": "make-another",
+   "say": "make another tree",
+   "expect": [
+    "create object tree-1"
+   ]
+  },
+  {
+   "id": "make-coloured-shape-called",
+   "say": "make a red sphere called ball",
+   "expect": [
+    "create object ball",
+    "set ball.color to red",
+    "set ball.shape to sphere"
+   ]
+  },
+  {
+   "id": "make-coloured-shape",
+   "say": "make a red ball",
+   "expect": [
+    "create object ball",
+    "set ball.color to red",
+    "set ball.shape to sphere"
+   ],
+   "note": "named by the word typed"
+  },
+  {
+   "id": "make-shape",
+   "say": "make a box",
+   "expect": [
+    "create object box",
+    "set box.shape to cube"
+   ]
+  },
+  {
+   "id": "make-coloured-word",
+   "say": "make a blue lamp",
+   "expect": [
+    "create object lamp",
+    "set lamp.color to blue"
+   ]
+  },
+  {
+   "id": "delete",
+   "say": "delete the plank",
+   "expect": [
+    "destroy plank"
+   ]
+  },
+  {
+   "id": "remove",
+   "say": "remove the hut",
+   "expect": [
+    "destroy hut"
+   ]
+  },
+  {
+   "id": "please",
+   "say": "please make the hut red.",
+   "expect": [
+    "set hut.color to red"
+   ],
+   "note": "courtesy and full stop are skipped"
+  },
+  {
+   "id": "label",
+   "say": "paint the old shed green",
+   "expect": [
+    "set hut.color to green"
+   ],
+   "note": "a thing found by its sign",
+   "room": {
+    "hut": {
+     "label": "old shed"
+    }
+   }
+  },
+  {
+   "id": "numbered",
+   "say": "make tree 1 blue",
+   "expect": [
+    "set tree-1.color to blue"
+   ],
+   "room": {
+    "tree": {},
+    "tree-1": {}
+   }
+  },
+  {
+   "id": "look",
+   "say": "look at the beacon",
+   "expect": [
+    "look beacon"
+   ]
+  },
+  {
+   "id": "measure",
+   "say": "make the plank 6 long",
+   "expect": [
+    "set plank.width to 6"
+   ]
+  },
+  {
+   "id": "rosh-set",
+   "say": "set hut.color to red",
+   "expect": [
+    "set hut.color to red"
+   ]
+  },
+  {
+   "id": "rosh-add",
+   "say": "add 1 to items",
+   "expect": [
+    "add 1 to items"
+   ]
+  },
+  {
+   "id": "rosh-create",
+   "say": "create object tree",
+   "expect": [
+    "create object tree"
+   ]
+  },
+  {
+   "id": "unknown-thing",
+   "say": "make the castle red",
+   "expect": "refuse",
+   "note": "no castle here: refused, not made"
+  },
+  {
+   "id": "unknown-verb",
+   "say": "flurb the wibble",
+   "expect": "refuse"
+  },
+  {
+   "id": "not-a-colour",
+   "say": "make the hut mustrad",
+   "expect": "refuse",
+   "note": "the server suggests mustard; the rules don't guess"
+  },
+  {
+   "id": "game-light",
+   "say": "light the beacon",
+   "expect": [
+    "set beacon.lit to yes"
+   ],
+   "game": "rosh-isle"
+  },
+  {
+   "id": "game-put-out",
+   "say": "put out the beacon",
+   "expect": [
+    "set beacon.lit to no"
+   ],
+   "game": "rosh-isle"
+  },
+  {
+   "id": "game-not-without-it",
+   "say": "light the beacon",
+   "expect": "refuse",
+   "note": "without the game's rules, 'light' is no verb"
+  }
+ ]
+}

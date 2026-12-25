@@ -11,12 +11,41 @@
    }
   },
   {
+   "id": "name-letters-digits-underscore-hyphen",
+   "kw": "create",
+   "code": "create object pine_tree-2",
+   "expect": {
+    "exists": "pine_tree-2"
+   }
+  },
+  {
+   "id": "bad-name-punctuation",
+   "kw": "(errors)",
+   "code": "create object dragon?",
+   "expect": {
+    "refused": true,
+    "absent": "dragon?"
+   }
+  },
+  {
    "id": "set-prop",
    "kw": "set",
    "code": "create object m\nset m.x to 2",
    "expect": {
     "state": {
      "m.x": 2
+    }
+   }
+  },
+  {
+   "id": "value-kept-exactly",
+   "kw": "set",
+   "code": "create object m\nset m.y to -9\nset m.x to 500\nset m.size to 40",
+   "expect": {
+    "state": {
+     "m.y": -9,
+     "m.x": 500,
+     "m.size": 40
     }
    }
   },
@@ -867,6 +896,36 @@
    }
   },
   {
+   "id": "listener-is-means-equal",
+   "kw": "on",
+   "code": "set k to 5\nset hit to 0\nevent ping\non ping when k is 5 set hit to 1\nsend ping",
+   "expect": {
+    "state": {
+     "hit": 1
+    }
+   }
+  },
+  {
+   "id": "listener-is-not",
+   "kw": "on",
+   "code": "set k to 5\nset hit to 0\nevent ping\non ping when k is not 4 set hit to 1\nsend ping",
+   "expect": {
+    "state": {
+     "hit": 1
+    }
+   }
+  },
+  {
+   "id": "listener-equals",
+   "kw": "on",
+   "code": "set k to 5\nset hit to 0\nevent ping\non ping when k equals 5 set hit to 1\nsend ping",
+   "expect": {
+    "state": {
+     "hit": 1
+    }
+   }
+  },
+  {
    "id": "bad-on-if",
    "kw": "on",
    "code": "on ping if t > 1 set hits to 1",
@@ -932,6 +991,172 @@
     "state": {
      "seen": 1,
      "a": 1
+    }
+   }
+  },
+  {
+   "id": "action-on-thing",
+   "kw": "action",
+   "code": "create object cabinet\naction knock on cabinet as \"Knock\"",
+   "expect": {
+    "state": {
+     "cabinet.custom_knock": "Knock"
+    }
+   }
+  },
+  {
+   "id": "action-room",
+   "kw": "action",
+   "code": "action knock as \"Knock\"",
+   "expect": {
+    "state": {
+     "room.custom_knock": "Knock"
+    }
+   }
+  },
+  {
+   "id": "action-relabels-standard",
+   "kw": "action",
+   "code": "create object cabinet\naction open on cabinet as \"Try the handle\"",
+   "expect": {
+    "state": {
+     "cabinet.action_open": "Try the handle"
+    }
+   }
+  },
+  {
+   "id": "block-action-on-thing",
+   "kw": "block",
+   "code": "create object wall\nblock action knock on wall",
+   "expect": {
+    "state": {
+     "wall.custom_knock": ""
+    }
+   }
+  },
+  {
+   "id": "block-action-standard-room",
+   "kw": "block",
+   "code": "block action take",
+   "expect": {
+    "state": {
+     "room.action_take": ""
+    }
+   }
+  },
+  {
+   "id": "action-reserved-word",
+   "kw": "action",
+   "code": "create object cabinet\naction destroy on cabinet as \"Smash\"",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "id": "block-action-build",
+   "kw": "block",
+   "code": "create object cabinet\nblock action remove on cabinet",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "id": "block-action-typo",
+   "kw": "block",
+   "code": "block action taek",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "id": "action-needs-label",
+   "kw": "action",
+   "code": "create object cabinet\naction knock on cabinet",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "id": "action-empty-label",
+   "kw": "action",
+   "code": "create object cabinet\naction knock on cabinet as \"\"",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "id": "block-action-no-label",
+   "kw": "block",
+   "code": "block action knock as \"Knock\"",
+   "expect": {
+    "refused": true
+   }
+  },
+  {
+   "id": "forget-removes-property",
+   "kw": "forget",
+   "code": "create object m\nset m.x to 5\nforget m.x\nif m.x == 5\nprint \"kept\"\nelse\nprint \"gone\"\nend",
+   "expect": {
+    "output": "gone"
+   }
+  },
+  {
+   "id": "forget-leaves-other-properties",
+   "kw": "forget",
+   "code": "create object m\nset m.x to 5\nset m.y to 2\nforget m.x",
+   "expect": {
+    "state": {
+     "m.y": 2
+    }
+   }
+  },
+  {
+   "id": "forget-never-had-is-quiet",
+   "kw": "forget",
+   "code": "create object m\nforget m.x",
+   "expect": {
+    "exists": "m"
+   }
+  },
+  {
+   "id": "bad-forget-no-property",
+   "kw": "(errors)",
+   "code": "create object m\nset m.y to 1\nforget m",
+   "expect": {
+    "refused": true,
+    "state": {
+     "m.y": 1
+    }
+   }
+  },
+  {
+   "id": "bad-forget-unknown-thing",
+   "kw": "(errors)",
+   "code": "forget ghost.x",
+   "expect": {
+    "refused": true,
+    "absent": "ghost"
+   }
+  },
+  {
+   "id": "bad-carry-no-name",
+   "kw": "(errors)",
+   "code": "create object m\nset m.y to 1\ncarry",
+   "expect": {
+    "refused": true,
+    "state": {
+     "m.y": 1
+    }
+   }
+  },
+  {
+   "id": "bad-carry-two-things",
+   "kw": "(errors)",
+   "code": "create object m\nset m.y to 1\ncarry two things",
+   "expect": {
+    "refused": true,
+    "state": {
+     "m.y": 1
     }
    }
   }

@@ -5,6 +5,7 @@ Tests follow the build order from BUILDING-ROSH.md Section 12.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -1076,3 +1077,63 @@ def test_set_with_a_mistyped_to_is_an_error_not_a_two_word_property():
     with pytest.raises(ParseError, match="Did you mean: set beetle.x to 0"):
         parse_string("set beetle.x too 0", source="t")
     assert parse_string("set beetle.x 0", source="t").statements[0].target == "beetle.x"
+
+
+# ── action / block action (P-066, ROGER-DECIDES 72a) ─────────
+
+
+class TestActionLines:
+    """Each line is the `set` line it stands for, so the facts and JSON don't change."""
+
+    @pytest.mark.parametrize("line, target, value", [
+        ('action knock on cabinet as "Knock"', "cabinet.custom_knock", '"Knock"'),
+        ('action knock as "Knock"', "room.custom_knock", '"Knock"'),
+        ("action knock on old oak cabinet as Rap it", "old_oak_cabinet.custom_knock", '"Rap it"'),
+        ('action open on cabinet as "Try the handle"', "cabinet.action_open", '"Try the handle"'),
+        ('action knock as "Knock as hard as you can"', "room.custom_knock", '"Knock as hard as you can"'),
+        ("block action knock on wall", "wall.custom_knock", '""'),
+        ("block action take", "room.action_take", '""'),
+        ("Block Action Knock on wall", "wall.custom_knock", '""'),
+    ])
+    def test_writes_the_set_line(self, line: str, target: str, value: str) -> None:
+        (stmt,) = parse_string(line).statements
+        assert isinstance(stmt, SetStatement)
+        assert (stmt.target, stmt.value) == (target, value)
+
+    @pytest.mark.parametrize("line, says", [
+        ('action destroy on cabinet as "Smash"', "Rosh word"),
+        ('action block as "Block"', "Rosh word"),
+        ("block action remove on cabinet", "build action"),
+        ('action colour as "Paint"', "build action"),
+        ("block action taek", "Did you mean 'take'"),
+        ('action lok as "L"', "Did you mean 'look'"),
+        ("action knock on cabinet", "as what?"),
+        ('action knock as ""', "block action knock"),
+        ('block action knock as "Knock"', "no label"),
+        ("block take", "block what?"),
+        ('action Knock2 as "K"', "one lowercase word"),
+        ("action", "action what?"),
+    ])
+    def test_refused_with_a_reason(self, line: str, says: str) -> None:
+        with pytest.raises(ParseError, match=re.escape(says)):
+            parse_string(line)
+
+    def test_conformance_cases_run(self) -> None:
+        """The `action` and `block` cases in conformance/cases.json, on the Python runtime."""
+        import io
+        import json
+        from rosh_lang.core.runtime import Runtime
+        cases = json.loads((Path(__file__).parents[1] / "conformance/cases.json").read_text())["cases"]
+        mine = [c for c in cases if c["kw"] in ("action", "block")]
+        assert len(mine) >= 10
+        for case in mine:
+            if case["expect"].get("refused"):
+                with pytest.raises(ParseError):
+                    parse_string(case["code"])
+                continue
+            runtime = Runtime()
+            runtime.output = io.StringIO()
+            runtime.run(parse_string(case["code"]))
+            for dotted, want in case["expect"]["state"].items():
+                name, prop = dotted.split(".")
+                assert runtime.state[name][prop] == want, case["id"]

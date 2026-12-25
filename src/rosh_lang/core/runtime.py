@@ -14,6 +14,7 @@ import warnings
 from typing import Any, TextIO
 
 from rosh_lang.core.model import RoshValueError, unquote
+from rosh_lang.core.parser import _NAME_RE, ON_ACTIONS
 from rosh_lang.core.model import (
     AddStatement,
     AfterStatement,
@@ -42,6 +43,7 @@ from rosh_lang.core.model import (
     RemoveStatement,
     RepeatStatement,
     SayStatement,
+    CarryStatement,
     SendStatement,
     SetStatement,
     SoundStatement,
@@ -62,6 +64,14 @@ UNIVERSAL_EVENTS = frozenset({
 
 # Max send depth to prevent infinite cascading
 _MAX_SEND_DEPTH = 10
+
+
+_BARE_NAME_RE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
+
+
+def _at(line: int) -> str:
+    """` (line 4)` for a refusal, or nothing where the line isn't known."""
+    return f" (line {line})" if line else ""
 
 
 def _kind_of(value: Any) -> str:
@@ -89,6 +99,10 @@ class Runtime:
         output: TextIO = sys.stdout,
         search_paths: list[Any] | None = None,
     ) -> None:
+        # Host-supplied, only while executing this caller's rule. Never room state.
+        self.carry_context = None
+        # Host-set: a strict room refuses to guess what a line means.
+        self.strict = False
         self.state: dict[str, Any] = {}
         # Checked references: "a.parent" -> "b", from `set a.parent to object b`.
         self.references: dict[str, str] = {}
@@ -197,6 +211,13 @@ class Runtime:
             self._exec_set(stmt)
         elif isinstance(stmt, GetStatement):
             return self._exec_get(stmt)
+        elif isinstance(stmt, CarryStatement):
+            if self.carry_context is None:
+                print("There is no one to carry for outside a shared room.", file=self.output)
+            elif not self._send_depth:
+                raise ValueError(f"carry belongs inside a rule, for whoever caused it{_at(stmt.line)}.")
+            else:
+                self.carry_context("carry", stmt.name)
         elif isinstance(stmt, SayStatement):
             self._exec_say(stmt)
         elif isinstance(stmt, SendStatement):
@@ -313,7 +334,13 @@ class Runtime:
     # ── private dispatch ──────────────────────────────────────
 
     def _exec_print(self, stmt: PrintStatement) -> None:
-        text = self._interpolate(stmt.text)
+        text = stmt.text
+        # `print score` prints the value of score, as `print {score}` does,
+        # when the whole line is one name that holds something (Roger, 1 Dec).
+        if (getattr(stmt, "bare", False) and _BARE_NAME_RE.fullmatch(text)
+                and self._resolve(text) is not None):
+            text = "{" + text + "}"
+        text = self._interpolate(text)
         self.output.write(text + "\n")
 
     def _exec_create(self, stmt: CreateStatement) -> None:
@@ -332,6 +359,7 @@ class Runtime:
                 f"'{stmt.name}' already exists{where}, so creating it again would "
                 f"wipe it. To change it, use set; to start again, destroy it first."
             )
+        self._keep_parents(f"create {stmt.name}", stmt.name, stmt.line)
         if stmt.parent and stmt.parent in self.state:
             parent_val = self._resolve(stmt.parent)
             if isinstance(parent_val, dict):
@@ -352,6 +380,8 @@ class Runtime:
         self._set_path(stmt.name, value)
 
     def _exec_set(self, stmt: SetStatement) -> None:
+        if stmt.spaced:
+            stmt = self._read_spaced_target(stmt)
         # A checked reference: `set a.parent to object b`. A plain word stays
         # a plain word (`set ball.color to red`), so references must say so;
         # then b has to exist, now and for as long as a.parent points at it
@@ -365,7 +395,7 @@ class Runtime:
                     f"set {stmt.target}{where}: there's no object '{name}' to refer to. "
                     f"Create it first, or check the name."
                 )
-            self._keep_kind(stmt, name)
+            self._keep_kind(f"set {stmt.target}", stmt.target, name, stmt.line)
             scene_part = stmt.target.split(".", 1)
             if len(scene_part) == 2 and scene_part[0] in self.scenes:
                 self.scenes[scene_part[0]][scene_part[1]] = name
@@ -380,7 +410,7 @@ class Runtime:
             raise RoshValueError(f"set {stmt.target}{where}: {exc}") from None
         parts = stmt.target.split(".", 1)
         if not (len(parts) == 2 and parts[0] in self.scenes):
-            self._keep_kind(stmt, value)
+            self._keep_kind(f"set {stmt.target}", stmt.target, value, stmt.line)
             self._keep_references_good(stmt, value)
         # Only now: a refused value leaves a checked reference standing.
         self._let_go_of_references(stmt.target)
@@ -397,6 +427,39 @@ class Runtime:
                 self.scenes[scene_name][prop] = value
             return
         self._set_path(stmt.target, value)
+
+    def _read_spaced_target(self, stmt: SetStatement) -> SetStatement:
+        """`set big box to 1`: the box of big, or the thing called big_box?
+
+        The room decides when it can. When it can't (both are there, or
+        neither is) the guess is the box of big, as it always was, and the
+        reply says how the line was read; a strict room refuses to guess
+        (Roger, 2 Dec).
+        """
+        from dataclasses import replace
+
+        words = stmt.target.split(".")
+        joined = "_".join(words)
+        owner = words[0] in self.scenes or isinstance(self.state.get(words[0]), dict)
+        named = joined in self.state
+        if owner and not named:
+            return replace(stmt, spaced=False)
+        if named and not owner:
+            return replace(stmt, target=joined, spaced=False)
+        spoken = " ".join(words)
+        what = f"{stmt.target} (the {' '.join(words[1:])} of {words[0]})"
+        if self.strict:
+            where = f" (line {stmt.line})" if stmt.line else ""
+            raise RoshValueError(
+                f'set {spoken}{where}: this room is strict, and "{spoken}" could mean '
+                f"{what} or a thing called {joined}, so nothing changed. "
+                f"Write {stmt.target} or {joined}."
+            )
+        also = f"; there is also a thing called {joined}" if named else ""
+        self.output.write(
+            f'Read "{spoken}" as {what}{also}. To say which you mean, write {stmt.target} or {joined}.\n'
+        )
+        return replace(stmt, spaced=False)
 
     def references_into(self, name: str) -> list[str]:
         """What points at this name or at anything inside it, from outside it."""
@@ -467,29 +530,38 @@ class Runtime:
         self._refuse_if_referred_to(target, f"replace {target}", line, [
             r for r in self.references_into(target) if self.references[r].startswith(inside)])
 
-    def _keep_kind(self, stmt: SetStatement, value: Any) -> None:
+    def _keep_parents(
+        self, who: str, target: str, line: int, bound: dict[str, Any] | None = None,
+    ) -> None:
+        """Writing `n.x` must not turn a value held by n into a thing.
+
+        `bound` holds values about to be written, so not in state yet.
+        """
+        where = f" (line {line})" if line else ""
+        parts = target.split(".")
+        for end in range(1, len(parts)):
+            above = ".".join(parts[:end])
+            held = bound[above] if bound and above in bound else self._resolve(above)
+            if held is not None and not isinstance(held, dict):
+                raise RoshValueError(
+                    f"{who}{where}: {above} holds {_kind_of(held)}, so it can't have a "
+                    f".{parts[end]}. Use a new name, or set {above} to nothing first."
+                )
+
+    def _keep_kind(self, who: str, target: str, value: Any, line: int) -> None:
         """The first value fixes what kind of thing a name holds.
 
         `set x to nothing` frees the name. Counting numbers and fractions are
-        one kind.
+        one kind. `who` says which line is refused.
         """
-        where = f" (line {stmt.line})" if getattr(stmt, "line", 0) else ""
-        # `set n.x to 1` would turn the number n into a thing.
-        parts = stmt.target.split(".")
-        for end in range(1, len(parts)):
-            above = ".".join(parts[:end])
-            held = self._resolve(above)
-            if held is not None and not isinstance(held, dict):
-                raise RoshValueError(
-                    f"set {stmt.target}{where}: {above} holds {_kind_of(held)}, so it can't have a "
-                    f".{parts[end]}. Use a new name, or set {above} to nothing first."
-                )
-        held = self._resolve(stmt.target)
+        self._keep_parents(who, target, line)
+        held = self._resolve(target)
         if held is None or value is None or _kind_of(held) == _kind_of(value):
             return
+        where = f" (line {line})" if line else ""
         raise RoshValueError(
-            f"set {stmt.target}{where}: {stmt.target} holds {_kind_of(held)}, so it can't take "
-            f"{_kind_of(value)}. Use a new name, or set {stmt.target} to nothing first."
+            f"{who}{where}: {target} holds {_kind_of(held)}, so it can't take "
+            f"{_kind_of(value)}. Use a new name, or set {target} to nothing first."
         )
 
     def _set_path(self, key: str, value: Any) -> None:
@@ -510,6 +582,7 @@ class Runtime:
         into: str,
         result: list[dict[str, Any]],
         *,
+        line: int,
         unwrap_single: bool = False,
     ) -> None:
         """Store a structured command result under `into` when requested."""
@@ -518,6 +591,7 @@ class Runtime:
         value: Any = result
         if unwrap_single and len(result) == 1 and "value" in result[0]:
             value = result[0]["value"]
+        self._keep_kind(f"into {into}", into, value, line)
         self.state[into] = value
 
     def _delete_path(self, key: str) -> None:
@@ -539,9 +613,11 @@ class Runtime:
             list_name = target[len("count of "):].strip()
             lst = self._resolve(list_name)
             count = len(lst) if isinstance(lst, list) else 0
+            if stmt.into:  # before _count, so a refusal changes nothing
+                self._keep_kind(f"into {stmt.into}", stmt.into, count, stmt.line)
             self.state["_count"] = count
             result = [{"key": "_count", "value": count}]
-            self._capture_result(stmt.into, result, unwrap_single=True)
+            self._capture_result(stmt.into, result, line=stmt.line, unwrap_single=True)
             return result
 
         # get all / get all <type>
@@ -556,7 +632,7 @@ class Runtime:
                 if type_filter and t != type_filter:
                     continue
                 results.append({"key": k, "value": v, "type": t})
-            self._capture_result(stmt.into, results)
+            self._capture_result(stmt.into, results, line=stmt.line)
             return results
 
         # get specific key
@@ -577,7 +653,7 @@ class Runtime:
             val = obj
 
         result = [{"key": target, "value": val, "type": _type_name(val)}]
-        self._capture_result(stmt.into, result, unwrap_single=True)
+        self._capture_result(stmt.into, result, line=stmt.line, unwrap_single=True)
         return result
 
     def _exec_say(self, stmt: SayStatement) -> None:
@@ -589,7 +665,15 @@ class Runtime:
 
     def _exec_send_stmt(self, stmt: SendStatement) -> None:
         payload = {k: self._coerce(v) for k, v in stmt.payload.items()}
-        self.send(stmt.event, **payload)
+        try:
+            self.send(stmt.event, **payload)
+        except KeyError as exc:
+            # send() refuses an undeclared event; say which line sent it (1 Dec).
+            text = exc.args[0] if exc.args else ""
+            if (isinstance(text, str) and text.startswith(f"Undeclared event: {stmt.event!r}.")
+                    and stmt.line and "(line " not in text):
+                raise KeyError(text.rstrip(".") + f"{_at(stmt.line)}.") from None
+            raise
 
     def _exec_event(self, stmt: EventStatement) -> None:
         # Idempotent: widgets may auto-declare events that the game also declares
@@ -650,15 +734,18 @@ class Runtime:
 
     def _exec_look(self, stmt: LookStatement) -> list[dict[str, Any]]:
         target = stmt.target.strip() if stmt.target else ""
+        if stmt.into:
+            # Every look gives a list; refuse before it prints anything.
+            self._keep_kind(f"into {stmt.into}", stmt.into, [], stmt.line)
 
         if target == "programme":
             result = self._look_programme()
-            self._capture_result(stmt.into, result)
+            self._capture_result(stmt.into, result, line=stmt.line)
             return result
 
         if target == "components":
             result = self._look_components()
-            self._capture_result(stmt.into, result)
+            self._capture_result(stmt.into, result, line=stmt.line)
             return result
 
         if target:
@@ -667,7 +754,7 @@ class Runtime:
             if val is None:
                 raise KeyError(f"Unknown: {target!r}")
             result = [{"key": target, "value": val, "type": _type_name(val)}]
-            self._capture_result(stmt.into, result)
+            self._capture_result(stmt.into, result, line=stmt.line)
             return result
 
         # Full scene inspection
@@ -701,7 +788,7 @@ class Runtime:
                 if exits:
                     self.output.write(f"Exits: {', '.join(exits)}\n")
 
-        self._capture_result(stmt.into, result)
+        self._capture_result(stmt.into, result, line=stmt.line)
         return result
 
     def _look_programme(self) -> list[dict[str, Any]]:
@@ -794,7 +881,9 @@ class Runtime:
 
     def _exec_sprite(self, stmt: SpriteStatement) -> None:
         # Navigate dotted names (e.g. "enemy-grid.e0_0") to the nested dict
-        self._set_path(f"{stmt.name}.sprite", stmt.description)
+        path = f"{stmt.name}.sprite"
+        self._keep_kind(f"sprite {stmt.name}", path, stmt.description, stmt.line)
+        self._set_path(path, stmt.description)
 
     def _exec_sound(self, stmt: SoundStatement) -> None:
         # Store in audio registry
@@ -816,7 +905,7 @@ class Runtime:
 
     def _exec_if(self, stmt: IfStatement) -> None:
         """Execute an if/else block."""
-        if self._eval_condition(stmt.condition, strict=True):
+        if self._eval_condition(stmt.condition, strict=True, line=stmt.line):
             for s in stmt.then_body:
                 self.execute(s)
         else:
@@ -827,10 +916,10 @@ class Runtime:
         """Execute a user-defined function, binding named args as local state."""
         name = stmt.name
         if name not in self.functions:
-            raise KeyError(f"do: nothing called {name!r} has been defined")
+            raise KeyError(f"do{_at(stmt.line)}: nothing called {name!r} has been defined")
         self.functions_called.append(name)
         if name in self._call_stack:
-            raise RuntimeError(f"Recursive call to {name!r} is not allowed")
+            raise RuntimeError(f"Recursive call to {name!r} is not allowed{_at(stmt.line)}")
 
         # Bind params: save current state values, set to resolved arg values
         params = self._function_params.get(name, [])
@@ -838,8 +927,12 @@ class Runtime:
         saved: dict[str, Any] = {}
         # All worked out first, so one that fails has changed nothing, and none
         # sees another's new value; the compiled code does the same.
-        values = {param: self._eval_set_value(param, stmt.args[param]) if param in stmt.args else None
+        values = {param: self._value_on_line(param, stmt.args[param], stmt.line) if param in stmt.args else None
                   for param in params}
+        bound: dict[str, Any] = {}
+        for param in params:
+            self._keep_parents(f"do {name}", param, stmt.line, bound)
+            bound[param] = values[param]
         kept = self._enter_temporary(list(params))
         for param in params:
             saved[param] = self._resolve(param) if self._key_exists(param) else _MISSING
@@ -871,14 +964,15 @@ class Runtime:
             if isinstance(val, (int, float)) and not isinstance(val, bool):
                 count = int(val)
             else:
-                raise ValueError(f"repeat {stmt.count}: that isn't a number of times")
+                raise ValueError(f"repeat {stmt.count}{_at(stmt.line)}: that isn't a number of times")
 
         if count <= 0:
             return
 
         # Stopping quietly at the limit looked like finishing (#38).
         if count > self._MAX_REPEAT:
-            raise ValueError(f"repeat {count:,}: the most a loop can run is {self._MAX_REPEAT:,} times")
+            raise ValueError(
+                f"repeat {count:,}{_at(stmt.line)}: the most a loop can run is {self._MAX_REPEAT:,} times")
 
         had_var = stmt.var in self.state if stmt.var else False
         old_val = self.state.get(stmt.var) if stmt.var else None
@@ -902,26 +996,28 @@ class Runtime:
 
     def _exec_add(self, stmt: AddStatement) -> None:
         """Append an item to a list."""
-        item = self._eval_set_value(stmt.item, stmt.item)
+        item = self._value_on_line(stmt.item, stmt.item, stmt.line)
         if isinstance(item, (list, dict)):
             # `add items to items` made a list inside itself, which then broke
             # everything that reads the room.
-            raise ValueError(f"a list can hold text and numbers, not {stmt.item}, which isn't one value")
+            raise ValueError(
+                f"a list can hold text and numbers, not {stmt.item}, which isn't one value{_at(stmt.line)}")
         if isinstance(item, str) and len(item) > self._MAX_LIST_ITEM:
-            raise ValueError(f"a list item can be up to {self._MAX_LIST_ITEM:,} characters")
+            raise ValueError(f"a list item can be up to {self._MAX_LIST_ITEM:,} characters{_at(stmt.line)}")
         lst = self._resolve(stmt.target)
         if lst is None and "." not in stmt.target:
             # The reference's own example: `add "Alice" to visitors` starts the list.
             lst = self.state[stmt.target] = []
         if not isinstance(lst, list):
-            raise KeyError(f"add: {stmt.target!r} is not a list")
+            raise KeyError(f"add{_at(stmt.line)}: {stmt.target!r} is not a list")
         if len(lst) >= self._MAX_LIST:
-            raise ValueError(f"{stmt.target} already has {self._MAX_LIST:,} items, which is as many as a list can hold")
+            raise ValueError(f"{stmt.target} already has {self._MAX_LIST:,} items, "
+                             f"which is as many as a list can hold{_at(stmt.line)}")
         lst.append(item)
 
     def _exec_remove(self, stmt: RemoveStatement) -> None:
         """Remove first occurrence of an item from a list (no-op if not found)."""
-        item = self._eval_set_value(stmt.item, stmt.item)
+        item = self._value_on_line(stmt.item, stmt.item, stmt.line)
         lst = self._resolve(stmt.target)
         if not isinstance(lst, list):
             return
@@ -934,7 +1030,7 @@ class Runtime:
         """Iterate over a list, binding each item to var."""
         lst = self._resolve(stmt.target)
         if not isinstance(lst, list):
-            raise KeyError(f"for each: {stmt.target!r} is not a list")
+            raise KeyError(f"for each{_at(stmt.line)}: {stmt.target!r} is not a list")
         _MISSING = object()
         saved = self.state.get(stmt.var, _MISSING)
         kept = self._enter_temporary([stmt.var])
@@ -986,7 +1082,10 @@ class Runtime:
         """Execute a single on-listener."""
         # Check condition if present
         if listener.condition:
-            if not self._eval_condition(listener.condition, strict=True):
+            # `5 < big box set ...` reads as `5 < big`, then an action `box` that
+            # does nothing: quiet there would hide the rule for good.
+            if not self._eval_condition(listener.condition, strict=True, line=listener.line,
+                                        may_wait=listener.action in ON_ACTIONS):
                 return
 
         action = listener.action
@@ -999,40 +1098,44 @@ class Runtime:
                 target = t.strip()
                 if "." not in target and " " in target:
                     target = ".".join(target.split())
-                stmt = SetStatement(target=target, value=v.strip())
+                stmt = SetStatement(target=target, value=v.strip(), line=listener.line)
                 self._exec_set(stmt)
             else:
                 tokens = args.split()
                 if len(tokens) >= 2:
-                    stmt = SetStatement(target=tokens[0], value=tokens[-1])
+                    stmt = SetStatement(target=tokens[0], value=tokens[-1], line=listener.line)
                     self._exec_set(stmt)
         elif action == "send":
             if args.strip():
                 # Read as `send` on its own line reads: the payload used to be lost.
                 from rosh_lang.core.parser import _parse_send
-                self._exec_send_stmt(_parse_send("send " + args.strip(), line=0, source="<on>"))
+                self._exec_send_stmt(_parse_send("send " + args.strip(), line=listener.line, source="<on>"))
         # Read as the parser reads `say` and `print` on their own line: in the
         # one-line form, `on e say "hello"` said the quote marks too (BUGS.md 26 Oct).
+        elif action == "carry":
+            from rosh_lang.core.parser import _parse_carry
+            self.execute(_parse_carry("carry " + args.strip(), line=listener.line, source="<on>"))
         elif action == "say":
             from rosh_lang.core.parser import _parse_say
-            self._exec_say(_parse_say("say " + args.strip(), line=0, source="<on>"))
+            self._exec_say(_parse_say("say " + args.strip(), line=listener.line, source="<on>"))
         elif action == "print":
             from rosh_lang.core.parser import _parse_print
-            self._exec_print(_parse_print("print " + args.strip(), line=0, source="<on>"))
+            self._exec_print(_parse_print("print " + args.strip(), line=listener.line, source="<on>"))
         elif action == "destroy":
             name = args.strip()
             if name:
-                self._exec_destroy(DestroyStatement(name=name))
+                self._exec_destroy(DestroyStatement(name=name, line=listener.line))
         elif action == "do":
             func_name = args.strip().split()[0] if args.strip() else ""
             if func_name:
-                self._exec_do(DoStatement(name=func_name))
+                self._exec_do(DoStatement(name=func_name, line=listener.line))
         elif action == "play":
             sound = args.strip().split()[0] if args.strip() else ""
             if sound:
-                self._exec_play(PlayStatement(sound=sound, mode=""))
+                self._exec_play(PlayStatement(sound=sound, mode="", line=listener.line))
 
-    def _eval_condition(self, condition: str, strict: bool = False) -> bool:
+    def _eval_condition(self, condition: str, strict: bool = False, line: int = 0,
+                        may_wait: bool = True) -> bool:
         """Evaluate a simple condition: field op value.
 
         Strict for `if`: asking whether nothing is more than 1, or whether text
@@ -1040,7 +1143,22 @@ class Runtime:
         is quietly false in a listener's condition or inside a handler, which may
         be waiting for state not set yet. `==` and `!=` always have an answer.
         """
-        parts = condition.split(None, 2)
+        carried = re.fullmatch(r"""(not )?carrying (["']?)([A-Za-z0-9_][A-Za-z0-9_-]*)\2""", condition, re.I)
+        if carried:
+            if self.carry_context is None:
+                print("There is no one to carry for outside a shared room.", file=self.output)
+                return False
+            if not self._send_depth:
+                raise ValueError(f"carrying belongs inside a rule, for whoever caused it{_at(line)}.")
+            has_thing = self.carry_context("carrying", carried.group(3))
+            return not has_thing if carried.group(1) else has_thing
+        # `when "a b" == t` split the quoted text at its space and never
+        # fired (noted 30 Nov): quoted text on the left is kept whole.
+        quoted_left = re.match(r"""("[^"]*"|'[^']*')\s+(\S+)\s+(.+)$""", condition)
+        if quoted_left:
+            parts = list(quoted_left.groups())
+        else:
+            parts = condition.split(None, 2)
         if len(parts) != 3:
             return False
         field, op, raw_value = parts[0], parts[1], parts[2]
@@ -1056,7 +1174,7 @@ class Runtime:
             if op == "!=":
                 return current is not None
             if strict and not self._send_depth:
-                raise ValueError(f"if {condition}: nothing has no order, so that can't be worked out")
+                raise ValueError(f"if {condition}{_at(line)}: nothing has no order, so that can't be worked out")
             return False
 
         # All other comparisons: missing field means condition fails, and
@@ -1066,7 +1184,7 @@ class Runtime:
                 return True
             if strict and not self._send_depth and op in (">", "<", ">=", "<="):
                 raise ValueError(
-                    f"{field} has no value yet, so if {condition} can't be worked out. Set it first."
+                    f"{field} has no value yet, so if {condition} can't be worked out{_at(line)}. Set it first."
                 )
             return False
 
@@ -1077,6 +1195,17 @@ class Runtime:
             known = self._resolve(raw_value)
             if known is not None:
                 target_val = known
+            elif (
+                may_wait
+                and op in (">", "<", ">=", "<=")
+                and (not strict or self._send_depth)
+                and all(_NAME_RE.match(part) for part in raw_value.split("."))
+                # Set to nothing, or never set where text would not do. A bare
+                # word beside text is still text, as in `word < pear`.
+                and (self._key_exists(raw_value) or not isinstance(current, str))
+            ):
+                # No value on the right is quiet too, as on the left.
+                return False
         try:
             if op == ">":
                 return current > target_val
@@ -1093,12 +1222,19 @@ class Runtime:
         except TypeError:
             if strict:
                 raise ValueError(
-                    f"if {condition}: can't compare {_kind_of(current)} with {_kind_of(target_val)}"
+                    f"if {condition}{_at(line)}: can't compare {_kind_of(current)} with {_kind_of(target_val)}"
                 ) from None
             return False
         return False
 
     # ── set value evaluation ──────────────────────────────────
+
+    def _value_on_line(self, target: str, raw: str, line: int) -> Any:
+        """The value for `add`, `remove` or `do`: a refusal names the line."""
+        try:
+            return self._eval_set_value(target, raw)
+        except ValueError as exc:
+            raise type(exc)(f"{exc}{_at(line)}") from None
 
     def _eval_set_value(self, target: str, raw: str) -> Any:
         """A set's value, within the limits everything held must fit."""

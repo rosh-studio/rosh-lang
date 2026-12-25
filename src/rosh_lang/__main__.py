@@ -113,6 +113,11 @@ def main(argv: list[str] | None = None) -> int:
         start_repl()
         return 0
 
+    # "rosh kit ..." — put Rosh into a game / update it (P-067)
+    if argv[0] == "kit":
+        from rosh_lang.kit import main as kit_main
+        return kit_main(argv[1:])
+
     # "rosh library ..." — handle before argparse
     if argv[0] == "library":
         from rosh_lang.cli.library_cli import library_main

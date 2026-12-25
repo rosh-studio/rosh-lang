@@ -8,6 +8,24 @@ that new keywords require discussion first. Undocumented internals (e.g.
 widget-specific properties like `.material`) may change without a version
 bump until they're promoted into the public spec.
 
+## 0.11.0 - 2026-12-25
+
+Technology preview: you can now add Rosh to your own three.js project.
+
+- kit: `rosh kit install|status|update <dir>` puts the Rosh layer into a game (three.js or
+  Godot) and later updates it. Each install writes `rosh-kit.json`, holding the version, the
+  save formats it reads and a fingerprint per file. `update` refuses, changing nothing, if a
+  kit file was edited in the game, or if the new Rosh would stop reading a save format the old
+  one read. The kits ship in this package (`rosh_lang/kits`). Take a given Rosh with
+  `uvx --from rosh-lang==X.Y.Z rosh kit update <dir>`.
+- The three.js kit comes with its own README and a starter file, `rosh-layer.mjs`, which is yours to
+  edit. It works on a plain page and in Vite.
+- A visitor's typed requests start from where the project put each thing, so "move the crate left"
+  moves it left of where it stands.
+- Several changes in one sentence, resizing in plain words, and a thing's actions are now data
+  (`core/changes.json`, `core/resize.json`, `core/actions.json`) with shared test cases.
+- Copyright is Roger Dubar's; the licence is still MIT.
+
 ## 0.10.0 - 2026-11-07
 
 Rosh now has a written definition, `conformance/THE-LANGUAGE.md`, with test cases

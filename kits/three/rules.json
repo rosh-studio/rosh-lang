@@ -1,0 +1,609 @@
+{
+ "version": "0.1-draft",
+ "about": "Plain English to Rosh, as data. Each rule says how people put something and the Rosh it means. An engine (engine.py, engine.mjs, rosh_rules.gd) only matches slots and fills templates; everything a sentence can mean is here. Rules are tried in order; the first that fits wins. DRAFT: not part of the language's definition until the maintainer accepts it (THE-LANGUAGE.md).",
+ "skip": [
+  "the",
+  "a",
+  "an",
+  "my",
+  "please",
+  "some",
+  "this",
+  "that",
+  "its"
+ ],
+ "rosh_first": [
+  "create",
+  "set",
+  "destroy",
+  "print",
+  "say",
+  "if",
+  "else",
+  "end",
+  "repeat",
+  "define",
+  "do",
+  "when",
+  "on",
+  "event",
+  "send",
+  "add",
+  "forget",
+  "for"
+ ],
+ "words": {
+  "colour": [
+   "red",
+   "green",
+   "blue",
+   "yellow",
+   "cyan",
+   "magenta",
+   "white",
+   "black",
+   "orange",
+   "purple",
+   "pink",
+   "gray",
+   "grey",
+   "gold",
+   "silver",
+   "brown",
+   "navy",
+   "teal",
+   "lime",
+   "coral",
+   "crimson",
+   "violet",
+   "indigo",
+   "maroon",
+   "olive",
+   "aqua",
+   "sapphire",
+   "lavender",
+   "turquoise",
+   "mustard",
+   "emerald",
+   "amber",
+   "fuchsia"
+  ],
+  "shade": [
+   "dark",
+   "deep",
+   "light",
+   "pale",
+   "bright",
+   "vivid"
+  ],
+  "shape": {
+   "cube": "cube",
+   "box": "cube",
+   "block": "cube",
+   "sphere": "sphere",
+   "ball": "sphere",
+   "orb": "sphere",
+   "cylinder": "cylinder",
+   "tube": "cylinder",
+   "cone": "cone",
+   "torus": "torus",
+   "ring": "torus",
+   "doughnut": "torus",
+   "plane": "plane",
+   "floor": "plane"
+  },
+  "count": {
+   "one": 1,
+   "two": 2,
+   "three": 3,
+   "four": 4,
+   "five": 5,
+   "six": 6,
+   "seven": 7,
+   "eight": 8,
+   "nine": 9,
+   "ten": 10,
+   "several": 4,
+   "few": 3
+  },
+  "direction": {
+   "right": [
+    "x",
+    1
+   ],
+   "east": [
+    "x",
+    1
+   ],
+   "left": [
+    "x",
+    -1
+   ],
+   "west": [
+    "x",
+    -1
+   ],
+   "forward": [
+    "z",
+    -1
+   ],
+   "forwards": [
+    "z",
+    -1
+   ],
+   "north": [
+    "z",
+    -1
+   ],
+   "back": [
+    "z",
+    1
+   ],
+   "backward": [
+    "z",
+    1
+   ],
+   "backwards": [
+    "z",
+    1
+   ],
+   "south": [
+    "z",
+    1
+   ],
+   "up": [
+    "y",
+    1
+   ],
+   "down": [
+    "y",
+    -1
+   ]
+  },
+  "change": {
+   "bigger": [
+    "size",
+    1.25
+   ],
+   "larger": [
+    "size",
+    1.25
+   ],
+   "smaller": [
+    "size",
+    0.8
+   ],
+   "longer": [
+    "width",
+    1.5
+   ],
+   "shorter": [
+    "width",
+    0.67
+   ],
+   "wider": [
+    "depth",
+    1.5
+   ],
+   "narrower": [
+    "depth",
+    0.67
+   ],
+   "thinner": [
+    "depth",
+    0.67
+   ],
+   "taller": [
+    "height",
+    1.5
+   ],
+   "flatter": [
+    "height",
+    0.67
+   ]
+  },
+  "measure": {
+   "long": "width",
+   "wide": "depth",
+   "deep": "depth",
+   "tall": "height",
+   "high": "height",
+   "big": "size"
+  }
+ },
+ "slots": {
+  "thing": "a thing in the room, by its name or its sign (up to 3 words: 'tree 1', 'old oak')",
+  "new": "a new name (one word)",
+  "word": "any one word: what kind of thing ('tree', 'lamp')",
+  "number": "a number",
+  "count": "how many: 2, three, a few",
+  "colour": "a colour, maybe with a shade: 'red', 'dark blue'",
+  "shape": "a plain shape the views draw",
+  "direction": "right, left, north, up...",
+  "change": "bigger, longer, taller...",
+  "measure": "long, wide, tall..."
+ },
+ "ops": "A value in `let` is a string, a number, or [op, ...]: slot (its value, or part i of a pair), said (the words as typed), prop (a thing's property, or a default), add, mul, fresh (the name, or name-1, name-2... if taken), singular (trees -> tree).",
+ "rules": [
+  {
+   "id": "make-count",
+   "say": "make {count} {word}",
+   "each": "count",
+   "let": {
+    "name": [
+     "fresh",
+     [
+      "singular",
+      [
+       "slot",
+       "word"
+      ]
+     ]
+    ]
+   },
+   "means": [
+    "create object {name}"
+   ]
+  },
+  {
+   "id": "make-another",
+   "say": "make another {word}",
+   "let": {
+    "name": [
+     "fresh",
+     [
+      "slot",
+      "word"
+     ]
+    ]
+   },
+   "means": [
+    "create object {name}"
+   ]
+  },
+  {
+   "id": "make-colour-shape-called",
+   "say": "make {colour} {shape} called {new}",
+   "means": [
+    "create object {new}",
+    "set {new}.color to {colour}",
+    "set {new}.shape to {shape}"
+   ]
+  },
+  {
+   "id": "make-shape-called",
+   "say": "make {shape} called {new}",
+   "means": [
+    "create object {new}",
+    "set {new}.shape to {shape}"
+   ]
+  },
+  {
+   "id": "make-colour-word-called",
+   "say": "make {colour} {word} called {new}",
+   "means": [
+    "create object {new}",
+    "set {new}.kind to {word}",
+    "set {new}.color to {colour}"
+   ]
+  },
+  {
+   "id": "make-word-called",
+   "say": "make {word} called {new}",
+   "means": [
+    "create object {new}",
+    "set {new}.kind to {word}"
+   ]
+  },
+  {
+   "id": "make-thing-colour",
+   "say": "make {thing} {colour}",
+   "means": [
+    "set {thing}.color to {colour}"
+   ]
+  },
+  {
+   "id": "make-thing-change",
+   "say": "make {thing} {change}",
+   "let": {
+    "prop": [
+     "slot",
+     "change",
+     0
+    ],
+    "value": [
+     "mul",
+     [
+      "prop",
+      "thing",
+      [
+       "slot",
+       "change",
+       0
+      ],
+      1
+     ],
+     [
+      "slot",
+      "change",
+      1
+     ]
+    ]
+   },
+   "means": [
+    "set {thing}.{prop} to {value}"
+   ]
+  },
+  {
+   "id": "make-thing-measure",
+   "say": "make {thing} {number} {measure}",
+   "means": [
+    "set {thing}.{measure} to {number}"
+   ]
+  },
+  {
+   "id": "make-colour-shape",
+   "say": "make {colour} {shape}",
+   "let": {
+    "name": [
+     "fresh",
+     [
+      "said",
+      "shape"
+     ]
+    ]
+   },
+   "means": [
+    "create object {name}",
+    "set {name}.color to {colour}",
+    "set {name}.shape to {shape}"
+   ]
+  },
+  {
+   "id": "make-shape",
+   "say": "make {shape}",
+   "let": {
+    "name": [
+     "fresh",
+     [
+      "said",
+      "shape"
+     ]
+    ]
+   },
+   "means": [
+    "create object {name}",
+    "set {name}.shape to {shape}"
+   ]
+  },
+  {
+   "id": "make-colour-word",
+   "say": "make {colour} {word}",
+   "let": {
+    "name": [
+     "fresh",
+     [
+      "slot",
+      "word"
+     ]
+    ]
+   },
+   "means": [
+    "create object {name}",
+    "set {name}.color to {colour}"
+   ]
+  },
+  {
+   "id": "make-word",
+   "say": "make {word}",
+   "let": {
+    "name": [
+     "fresh",
+     [
+      "slot",
+      "word"
+     ]
+    ]
+   },
+   "means": [
+    "create object {name}"
+   ]
+  },
+  {
+   "id": "paint",
+   "say": "paint {thing} {colour}",
+   "means": [
+    "set {thing}.color to {colour}"
+   ]
+  },
+  {
+   "id": "colour",
+   "say": "colour {thing} {colour}",
+   "means": [
+    "set {thing}.color to {colour}"
+   ]
+  },
+  {
+   "id": "move-to-3",
+   "say": "move {thing} to {x:number} {y:number} {z:number}",
+   "means": [
+    "set {thing}.x to {x}",
+    "set {thing}.y to {y}",
+    "set {thing}.z to {z}"
+   ]
+  },
+  {
+   "id": "move-to-2",
+   "say": "move {thing} to {x:number} {z:number}",
+   "means": [
+    "set {thing}.x to {x}",
+    "set {thing}.z to {z}"
+   ]
+  },
+  {
+   "id": "put-at-2",
+   "say": "put {thing} at {x:number} {z:number}",
+   "means": [
+    "set {thing}.x to {x}",
+    "set {thing}.z to {z}"
+   ]
+  },
+  {
+   "id": "move-steps",
+   "say": "move {thing} {number} {direction}",
+   "let": {
+    "axis": [
+     "slot",
+     "direction",
+     0
+    ],
+    "value": [
+     "add",
+     [
+      "prop",
+      "thing",
+      [
+       "slot",
+       "direction",
+       0
+      ],
+      0
+     ],
+     [
+      "mul",
+      [
+       "slot",
+       "number"
+      ],
+      [
+       "slot",
+       "direction",
+       1
+      ]
+     ]
+    ]
+   },
+   "means": [
+    "set {thing}.{axis} to {value}"
+   ]
+  },
+  {
+   "id": "move-step",
+   "say": "move {thing} {direction}",
+   "let": {
+    "axis": [
+     "slot",
+     "direction",
+     0
+    ],
+    "value": [
+     "add",
+     [
+      "prop",
+      "thing",
+      [
+       "slot",
+       "direction",
+       0
+      ],
+      0
+     ],
+     [
+      "slot",
+      "direction",
+      1
+     ]
+    ]
+   },
+   "means": [
+    "set {thing}.{axis} to {value}"
+   ]
+  },
+  {
+   "id": "turn-degrees",
+   "say": "turn {thing} {number} degrees",
+   "let": {
+    "value": [
+     "add",
+     [
+      "prop",
+      "thing",
+      "turn",
+      0
+     ],
+     [
+      "slot",
+      "number"
+     ]
+    ]
+   },
+   "means": [
+    "set {thing}.turn to {value}"
+   ]
+  },
+  {
+   "id": "turn",
+   "say": "turn {thing} {number}",
+   "let": {
+    "value": [
+     "add",
+     [
+      "prop",
+      "thing",
+      "turn",
+      0
+     ],
+     [
+      "slot",
+      "number"
+     ]
+    ]
+   },
+   "means": [
+    "set {thing}.turn to {value}"
+   ]
+  },
+  {
+   "id": "hide",
+   "say": "hide {thing}",
+   "means": [
+    "set {thing}.visible to no"
+   ]
+  },
+  {
+   "id": "show",
+   "say": "show {thing}",
+   "means": [
+    "set {thing}.visible to yes"
+   ]
+  },
+  {
+   "id": "delete",
+   "say": "delete {thing}",
+   "means": [
+    "destroy {thing}"
+   ]
+  },
+  {
+   "id": "remove",
+   "say": "remove {thing}",
+   "means": [
+    "destroy {thing}"
+   ]
+  },
+  {
+   "id": "look-at",
+   "say": "look at {thing}",
+   "means": [
+    "look {thing}"
+   ]
+  },
+  {
+   "id": "look",
+   "say": "look {thing}",
+   "means": [
+    "look {thing}"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+{
+  "format": "rosh.kits/1",
+  "about": "The Rosh files a roshified game holds, per engine. `rosh kit` copies them into the game, records each file's fingerprint in rosh-kit.json beside them, and later replaces them with a newer Rosh. tools/sync_kits.py builds kits/<kit>/ from these sources; the built kits ship in the rosh-lang package. A game never edits these files: its own part (the adopted list, rosh-layer.mjs, kit.json, the patch) lives outside them. Paths are relative to the Rosh repo. `files` maps the name in the game to its source; `dir` copies every file of a folder. `starter` files are copied in once and are then the game's own: never recorded or updated. `rewrite` fixes an import so the copies work side by side.",
+  "kits": {
+    "three": {
+      "files": {
+        "README.md": "rosh-lang/local/THREE-KIT.md",
+        "save.js": "rosh-lang/conformance/save-js/save.js",
+        "play-three.js": "rosh-lang/conformance/save-js/play-three.js",
+        "check-three.js": "rosh-lang/conformance/save-js/check-three.js",
+        "save.json": "rosh-lang/src/rosh_lang/core/save.json",
+        "engine.mjs": "rosh-lang/english/engine.mjs",
+        "rules.json": "rosh-lang/english/rules.json",
+        "local.mjs": "rosh-lang/local/local.mjs",
+        "rosh-colors.js": "rosh-portal/static/js/rosh-colors.js"
+      },
+      "rewrite": {
+        "local.mjs": [["\"../english/engine.mjs\"", "\"./engine.mjs\""]]
+      },
+      "starter": {"rosh-layer.mjs": "rosh-dev/toolkit/skills/roshify/templates/rosh-layer.mjs"},
+      "check": "the game's check.py (it serves the page with ?check)"
+    },
+    "godot": {
+      "dir": "rosh-godot/addons/rosh",
+      "check": "godot --headless --path <game> -s res://addons/rosh/rosh_check.gd -- <kit.json>"
+    }
+  }
+}

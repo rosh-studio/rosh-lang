@@ -16,10 +16,12 @@ from rosh_lang.core.model import (
     AnimateStatement,
     BackgroundStatement,
     BlankStatement,
+    CarryStatement,
     CommentStatement,
     CreateStatement,
     DefineStatement,
     DestroyStatement,
+    ForgetStatement,
     DoStatement,
     EndStatement,
     EventStatement,
@@ -227,6 +229,12 @@ def _emit_statement_code(stmt: Statement, target: str = "web") -> str:
         return _emit_set(stmt)
     if isinstance(stmt, DestroyStatement):
         return _emit_destroy(stmt)
+    if isinstance(stmt, ForgetStatement):
+        return f'rosh.forget("{_escape_js(stmt.target)}");'
+    if isinstance(stmt, CarryStatement):
+        # A compiled page has no one to carry for, as a file in the terminal has
+        # none: say so, the same words, and change nothing (doc review, 7 Dec).
+        return f'rosh.appendOutput("{_NO_ONE_TO_CARRY_FOR}");'
     if isinstance(stmt, SendStatement):
         return _emit_send(stmt)
     if isinstance(stmt, SayStatement):
@@ -264,8 +272,20 @@ def _emit_statement_code(stmt: Statement, target: str = "web") -> str:
     return ""
 
 
+_BARE_PRINT_NAME_RE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
+
+
+def _emit_print_text(text: str, bare: bool) -> str:
+    """`print score` prints score's value when it holds one, else the word (1 Dec)."""
+    if bare and _BARE_PRINT_NAME_RE.fullmatch(text):
+        name = _escape_js(text)
+        return (f'rosh.appendOutput(rosh.get("{name}") != null '
+                f'? String(rosh.get("{name}")) : "{name}");')
+    return f'rosh.appendOutput(rosh.interpolate("{_escape_js(text)}"));'
+
+
 def _emit_print(stmt: PrintStatement) -> str:
-    return f'rosh.appendOutput(rosh.interpolate("{_escape_js(stmt.text)}"));'
+    return _emit_print_text(stmt.text, getattr(stmt, "bare", False))
 
 
 def _emit_create(stmt: CreateStatement, target: str = "web") -> str:
@@ -352,6 +372,12 @@ def _asset_label_from_name(name: str) -> str:
 
 
 def _emit_set(stmt: SetStatement) -> str:
+    if stmt.spaced:
+        # `set big box to 1`: the runtime reads big.box or big_box from the room.
+        return (
+            f'(function(t) {{ rosh.set(t, rosh.evalSetValue(t, "{_escape_js(stmt.value)}")); }})'
+            f'(rosh.spacedTarget("{_escape_js(stmt.target)}"));'
+        )
     return (
         f'rosh.set("{_escape_js(stmt.target)}", '
         f'rosh.evalSetValue("{_escape_js(stmt.target)}", "{_escape_js(stmt.value)}"));'
@@ -391,10 +417,13 @@ def _emit_sound(stmt: SoundStatement) -> str:
 
 def _emit_sprite(stmt: SpriteStatement) -> str:
     # Ensure the object exists — sprite implies create object
+    # Checked before the create, so a refusal leaves nothing behind.
+    name = _escape_js(stmt.name)
+    description = _escape_js(stmt.description)
     return (
-        f'rosh.create("object", "{_escape_js(stmt.name)}"); '
-        f'rosh.set("{_escape_js(stmt.name)}.sprite", '
-        f'"{_escape_js(stmt.description)}");'
+        f'rosh.keepKind("sprite {name}", "{name}.sprite", "{description}"); '
+        f'rosh.create("object", "{name}"); '
+        f'rosh.set("{name}.sprite", "{description}");'
     )
 
 
@@ -445,9 +474,12 @@ def _emit_define(stmt: DefineStatement, target: str = "web") -> str:
         for k in param_keys
     )
     restore_expr = ", ".join(f'"{k}"' for k in param_keys)
+    # Only a dotted parameter can write under a name that holds a value.
+    check = (f' rosh.keepParams("do {name}", [{restore_expr}], _a);'
+             if any("." in p for p in stmt.params) else "")
     return (
         f'rosh.define("{name}", function(_a) {{\n'
-        f"  _a = _a || {{}}; var _sv = {{}}; var _kept = rosh.enterTemporary([{restore_expr}]);\n"
+        f"  _a = _a || {{}};{check} var _sv = {{}}; var _kept = rosh.enterTemporary([{restore_expr}]);\n"
         f"{save_lines}\n"
         f"  try {{\n"
         f"{body_js}"
@@ -554,31 +586,6 @@ def _emit_foreach(stmt: ForEachStatement, target: str = "web") -> str:
     )
 
 
-def _safe_fn_name(name: str) -> str:
-    """Convert a Rosh function name to a safe JS identifier.
-
-    `define <name>`/`do <name>` accept any non-whitespace token as *name*
-    (core/parser.py's _parse_define/_parse_do only split on whitespace) —
-    unlike every other sink in this module, this one splices the result
-    directly into generated JS *source code*
-    (`f"function {name}() {{...}}"` in _emit_define), not into a string or
-    JSON value. None of this file's escaping helpers (_escape_js,
-    _json_for_inline_script) apply here: escaping makes a value safe to
-    embed as *data*, but this position is *code* — a name containing
-    `(){};alert(1);function x` closes the function early, runs as a
-    top-level statement, and re-opens a new function so the rest still
-    parses, with zero string-escaping involved at any point. Confirmed
-    exploitable (real code execution, not just malformed output) by an
-    external review, 16-Aug-2026. Only "-" and "." used to be neutralised,
-    which was never enough. Fixed by whitelisting: replace every character
-    that isn't [A-Za-z0-9_] with "_", so whatever comes out cannot contain
-    JS syntax of any kind. Two different malicious names can now collide
-    to the same sanitised identifier — that already happened pre-fix for
-    e.g. "a-b" vs "a.b", so it's an accepted, pre-existing tradeoff, not a
-    new one.
-    """
-    safe = re.sub(r"[^A-Za-z0-9_]", "_", name)
-    return f"rosh_fn_{safe}"
 
 
 def _emit_on(stmt: OnStatement) -> str:
@@ -611,10 +618,12 @@ def _emit_on(stmt: OnStatement) -> str:
         body = f'rosh.say(rosh.interpolate("{_escape_js(text)}"));'
     elif action == "print":
         text = args.strip()
+        bare = True
         if (text.startswith('"') and text.endswith('"')) or \
            (text.startswith("'") and text.endswith("'")):
             text = text[1:-1]
-        body = f'rosh.appendOutput(rosh.interpolate("{_escape_js(text)}"));'
+            bare = False
+        body = _emit_print_text(text, bare)
     elif action == "destroy":
         body = f'rosh.destroy("{_escape_js(args.strip())}");'
     elif action == "do":
@@ -706,9 +715,20 @@ def _condition_js(condition: str, strict: bool = False) -> str:
             f'"{_escape_js(val)}"{", true" if strict and op not in ("==", "=", "!=") else ""})')
 
 
+_NO_ONE_TO_CARRY_FOR = "There is no one to carry for outside a shared room."
+_CARRYING_RE = re.compile(r"""(?:not )?carrying (["']?)[A-Za-z0-9_][A-Za-z0-9_-]*\1""", re.I)
+
+
 def _emit_if(stmt: IfStatement, indent: str = "", target: str = "web") -> str:
     """Emit JS for an if/else block."""
-    lines = [f'{indent}if ({_condition_js(stmt.condition, strict=True)}) {{']
+    if _CARRYING_RE.fullmatch(stmt.condition.strip()):
+        # `if carrying key` was read as `field op value` and died with a message
+        # about collisions (doc review, 7 Dec). Outside a shared room the terminal
+        # says there's no one to carry for and takes the condition as false.
+        condition = f'(rosh.appendOutput("{_NO_ONE_TO_CARRY_FOR}"), false)'
+    else:
+        condition = _condition_js(stmt.condition, strict=True)
+    lines = [f'{indent}if ({condition}) {{']
     for s in stmt.then_body:
         line = _emit_statement(s, target=target)
         if line:
@@ -820,29 +840,9 @@ def _escape_js(s: str) -> str:
 
 
 def _json_for_inline_script(obj) -> str:
-    """json.dumps(), but safe to embed literally inside an HTML
-    <script>...</script> block. See targets/web.py's identical helper
-    (same name, duplicated here rather than imported, matching this
-    file's existing per-file-local-helper convention — e.g. _escape_js
-    above) for the full explanation of why plain json.dumps() alone is
-    not enough.
+    """Serialize JSON for an HTML script, escaping its tag-opening character.
 
-    16-Aug-2026, found by a THIRD round of external review, after
-    web.py/phaser.py's sprite-data sink was fixed with the same
-    technique: this file's _threejs_asset_defaults() builds
-    `request_json = json.dumps(request, ...)` with a raw, unescaped
-    json.dumps() call — no _escape_js, nothing — where `request["object"]`
-    is an object's user-chosen name verbatim (`create object <name>`
-    accepts any non-whitespace characters, including "<", "/", etc.).
-    Confirmed reproducible via the threejs target specifically (the only
-    target that calls _threejs_asset_defaults): an object named
-    `x</script><img src=x onerror=alert(1)>` survived intact into
-    `rosh.addToList("_assetRequests", {request_json});`, and a real HTML
-    parser confirmed a live <img onerror=...> element parses out of the
-    compiled document. _escape_js's existing "</" -> "<\\/" protection
-    would also have closed this specific vector if it had been applied
-    here at all — it wasn't applied anywhere in this code path. Using
-    the broader _json_for_inline_script (escapes every "<", not just
-    "</") for consistency with the sprite-data fix.
+    JSON quoting alone cannot stop a closing script tag inside a value. Both
+    web sprite data and Three.js asset requests share this implementation.
     """
     return json.dumps(obj, separators=(",", ":")).replace("<", "\\u003c")

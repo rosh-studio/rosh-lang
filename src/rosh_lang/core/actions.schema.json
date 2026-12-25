@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rosh.cloud/schemas/rosh.actions-1.json",
+  "title": "rosh.actions/1",
+  "description": "The standard actions on a thing (P-066). Unknown fields and conditions are refused, never ignored: a new condition means rosh.actions/2. Menus are ordered by `order`, then by action name, then by item name. Reading rules (what the cases check; written out after a JavaScript port learned them from the cases, 5 Dec): (1) a fact is false when missing, null, false, 0, or text that is empty, false, no, off, none or 0 whatever its case; true otherwise. (2) `hidden`: the thing has a `visible` fact and it is false by rule 1. (3) `carried`: the thing's name is among the carried items' names. (4) Carried items: each needs a name matching name_pattern, or it is left out; the same name twice counts once; an item never acts on itself. (5) `accepts:{item}`: the thing's `accepts` (comma-separated text or a list) holds the item's name or its `fits` fact, compared without case, each entry trimmed. (6) Labels: `{item}` is the item's label, or its name when it has none, kept as written (markup is the page's to escape); then runs of `whitespace` become one space, the label is trimmed, cut to label_max characters (code points), and trimmed again. A label that is blank after this is empty. (7) Refusals, first to last: bad_snapshot (no thing object), answer_in_snapshot (the thing has an `answer` field at all), bad_snapshot (name not text, or player or room not objects), bad_layer. Only then does a name that fails name_pattern, or a thing failing menu_when, give an empty menu. (8) layer_from_facts leaves out what a layer couldn't hold (non-text values, unknown or build or reserved names), so a fact can never make actions_for refuse; empty text means blocked (null).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "name_pattern", "label_max", "input_max", "whitespace", "layer_facts", "custom_name_pattern", "custom", "reserved", "room_defaults", "menu_when", "groups", "actions", "labels", "conditions"],
+  "$defs": {
+    "condition": {
+      "description": "has:<fact> | not:<condition> | hidden | carried | accepts:{item} | may:<rule action> | room:<setting>. accepts:{item} is allowed only in an action with for_each; room:<setting> only names a setting in room_defaults.",
+      "type": "string",
+      "pattern": "^(not:)*(has:[A-Za-z_][A-Za-z0-9_]*|hidden|carried|accepts:\\{item\\}|may:[a-z_]+|room:[a-z_]+)$"
+    },
+    "conditions": {"type": "array", "items": {"$ref": "#/$defs/condition"}},
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order", "when", "sends"],
+      "properties": {
+        "order": {"type": "integer", "minimum": 0},
+        "group": {"enum": ["play", "build"], "default": "play"},
+        "when": {"$ref": "#/$defs/conditions"},
+        "unless": {"description": "Left off the menu when any of these actions is on it. An action named here has no `unless` of its own.",
+                   "type": "array", "items": {"type": "string"}},
+        "for_each": {"description": "One action per item the player carries, other than the thing itself.", "enum": ["carried"]},
+        "input": {"enum": ["text", "colour"]},
+        "sends": {"description": "The action as a Rosh line. Placeholders: {thing}, {item} (for_each only), {input} (input only).",
+                  "type": "string", "minLength": 1}
+      }
+    }
+  },
+  "properties": {
+    "format": {"const": "rosh.actions/1"},
+    "about": {"type": "string"},
+    "name_pattern": {"description": "A thing or item whose name doesn't match gets no menu, and is never written into a line.", "type": "string"},
+    "label_max": {"type": "integer", "minimum": 1},
+    "input_max": {"type": "integer", "minimum": 1},
+    "whitespace": {"description": "What counts as a space in a label, as a regular expression: each run becomes one space.", "type": "string"},
+    "layer_facts": {"description": "The facts, on a thing or a room, that make its layer: text labels the action, empty text blocks it.",
+                    "const": {"actions": "action_{action}", "custom": "custom_{action}"}},
+    "reserved": {"description": "Names a custom action can't have: Rosh's statements and the words players type.",
+                 "type": "array", "items": {"type": "string", "pattern": "^[a-z]+$"}, "uniqueItems": true},
+    "custom_name_pattern": {"description": "A custom action's name; anything else in a layer is refused.", "type": "string"},
+    "custom": {
+      "description": "What a custom action is: always a play action, at this order, under these conditions, read as this line.",
+      "type": "object", "additionalProperties": false, "required": ["order", "when", "sends", "event"],
+      "properties": {"order": {"type": "integer", "minimum": 0}, "when": {"$ref": "#/$defs/conditions"},
+                     "sends": {"const": "{action} {thing}"}, "event": {"const": "action_{action}"}}
+    },
+    "room_defaults": {"type": "object", "additionalProperties": {"type": "boolean"}},
+    "menu_when": {"$ref": "#/$defs/conditions"},
+    "groups": {
+      "type": "object", "additionalProperties": false, "required": ["play", "build"],
+      "properties": {
+        "play": {"type": "object", "additionalProperties": false, "required": ["when"], "properties": {"when": {"$ref": "#/$defs/conditions"}}},
+        "build": {"type": "object", "additionalProperties": false, "required": ["when"], "properties": {"when": {"$ref": "#/$defs/conditions"}}}
+      }
+    },
+    "actions": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z][a-z_]*$"},
+      "additionalProperties": {"$ref": "#/$defs/action"}
+    },
+    "labels": {
+      "description": "Labels by language; `en` is the default and names every action.",
+      "type": "object", "required": ["en"],
+      "additionalProperties": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}}
+    },
+    "conditions": {"type": "array", "items": {"type": "string"}}
+  }
+}

@@ -196,7 +196,8 @@ class TestJSCodegenFunctions:
         code = "define greet\n  print hello\nend"
         result = compile_programme(parse_string(code))
         assert 'rosh.define("greet", function()' in result.init_code
-        assert 'rosh.appendOutput(rosh.interpolate("hello"))' in result.init_code
+        # A bare word prints a value if it names one, else as written (1 Dec).
+        assert 'rosh.appendOutput(rosh.get("hello") != null ? String(rosh.get("hello")) : "hello")' in result.init_code
 
     def test_do_emits_call(self):
         code = "define greet\n  print hello\nend\ndo greet"

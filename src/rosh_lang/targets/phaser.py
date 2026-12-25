@@ -35,7 +35,10 @@ from rosh_lang.targets.web import (
 )
 
 PHASER_CDN = "https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js"
-COPYRIGHT = "(c) Rosh Studio 2026 — rosh.cloud"
+# The file's fingerprint (Subresource Integrity): a browser refuses a changed copy, so a
+# compromised CDN can't put code in the page (16 Nov 2026; npm's own archive, checked).
+PHASER_SRI = "sha384-p8ty80jSFxlN0Y9ZlHjOYGzfXmOSD9FkIOdP+Yc3XeiDUfkSmkd7H2bQBvZrt7AC"
+COPYRIGHT = "(c) Roger Dubar 2026 — rosh.cloud"
 
 
 # ── HTML generation ───────────────────────────────────────────
@@ -187,7 +190,7 @@ def _phaser_html_page(script: str) -> str:
 <body>
   <div id="game-container"></div>
   <footer>{escape(COPYRIGHT)}</footer>
-  <script src="{PHASER_CDN}"></script>
+  <script src="{PHASER_CDN}" integrity="{PHASER_SRI}" crossorigin="anonymous"></script>
   <script>
 if (typeof Phaser === "undefined") {{
   document.body.innerHTML = '<p style="color:red;padding:20px">Error: Phaser failed to load from CDN</p>';

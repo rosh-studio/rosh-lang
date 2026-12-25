@@ -19,6 +19,7 @@ REGRESSIONS = {
     "when-send", "on-send", "event-payload", "list-add-each", "list-remove",
     "foreach-waits-empty", "do-undefined", "if-number-on-left", "if-value-on-right",
     "arith-chain", "arith-precedence", "text-join-chain",
+    "listener-is-means-equal", "listener-is-not", "listener-equals",
 }
 
 

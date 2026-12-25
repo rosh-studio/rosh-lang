@@ -146,7 +146,7 @@ class TestPageStructure:
 
     def test_has_footer_branding(self):
         html = render_html(parse_string('print "test"'))
-        assert "Rosh Studio" in html
+        assert "Roger Dubar" in html
         assert "rosh.cloud" in html
 
     def test_dark_theme(self):
@@ -235,7 +235,7 @@ class TestInteractiveRouting:
         assert "<!DOCTYPE html>" in html
         assert 'id="canvas"' in html
         assert 'id="output"' in html
-        assert "Rosh Studio" in html
+        assert "Roger Dubar" in html
 
     def test_interactive_preserves_dark_theme(self):
         prog = parse_string('when click\n  print "clicked"\nend')
